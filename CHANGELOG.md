@@ -34,6 +34,26 @@ rather than in a document on disk.
 
 > 1 earlier entry in `CHANGELOG-2025.md`, newest first.
 
+## [Unreleased]
+
+### Fixed
+
+- **The chore item `1.0.0a20` queued counted one check twice.** Under
+  `## Documentation and Chores`, *"Say in `.claude/constants.md` that the
+  override branch's flag promotion is correct and unexercised here"* said
+  three checks had been written to wait for the state that branch needs, and
+  listed `Deferred GUI Test 2`'s agent note from 10-09-26 and *"the section
+  retired on 11-24-26 after 46 days and 42 observed lines"* as two of them.
+  The same release's own archived found issue records those as one section:
+  written 10-09-26, named stale on 11-24-26 at 46 days against a limit of 30,
+  and closed on that ask - 10-09 plus 46 days is 11-24. Two checks were
+  written, that section and the live check re-aimed on 11-25-26, so the item
+  offered the operator a count one too high for the thing it asks them to
+  decide. It now says two, with the retirement a clause on the section it
+  retired. The title still reads "a fourth time", which counts raisings
+  rather than checks - the 10-09-26 note, the found issue that retirement
+  raised, and the item itself - and is left as written
+
 ## [1.0.0a20] - 2026-11-25
 
 Every claim this entry corrects is a claim about the repository rather than

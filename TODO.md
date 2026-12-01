@@ -30,6 +30,60 @@ into a `## Complete` section at the bottom of this file.
   style that stops drawing what the documentation shows fails the suite
   - From: Rendering Styles and Character Sets
 
+### Code Review Override - the untracked year files nothing holds to
+
+- [ ] Hold the year files' untracked state against the four places that
+  now assert it
+  - **Issue**: `1.0.0a20` rewrote four places to say `CHANGELOG-<year>.md`
+    and `TODO-archive.md` are untracked and written beside a working copy
+    rather than carried by the repository: the `CHANGELOG.md` preamble
+    (line 25), the shape paragraph in `CONTRIBUTING.md` (line 239), the
+    same paragraph in `docs/development.md` (line 220), and the comment
+    above `GENERATED_DOCUMENT` and `ROLLED_CHANGELOG` in `test_py_maze.py`
+    (line 105). Nothing exercises any of them. Nothing in the suite reads
+    the index or what is inside `.gitignore` - `root_documents()` matches
+    the year files away by pattern, and `TestDevelopmentFileTree.EXPECTED`
+    names `.gitignore` as a file the root carries rather than reading it -
+    so the suite is green whether the files are tracked or not. That is
+    the drift this item's predecessor was: `6a3fa34` committed both year
+    files as tracked on 11-23-26 and rewrote `CONTRIBUTING.md`,
+    `docs/development.md` and the `ROLLED_CHANGELOG` comment to describe
+    them as documents the root carries, `1fdd8e2` ran them out of the
+    index the same day, and those three stated the old state for two days
+    with the suite passing. `git add -f CHANGELOG-2026.md`, or dropping
+    the `CHANGELOG-*.md` line from `.gitignore` - which the archived item
+    named as one of its two legitimate resolutions - makes all four false
+    again and fails nothing
+  - **Goal**: One check that reads what those four paragraphs claim, so
+    the next turn to move that `.gitignore` line fails a test rather than
+    leaving four documents wrong. Reading `.gitignore` for the
+    `CHANGELOG-*.md` and `TODO-archive.md` patterns needs no subprocess
+    and sits beside the root-document checks in `TestRepositoryTextShape`;
+    `git ls-files` through the `subprocess` the suite already imports
+    reads the stronger fact, that neither is in the index, at the cost of
+    a test that cannot run outside a checkout. Pick one, and say in its
+    comment which of the four paragraphs it pins
+  - From: Code Review Override - the untracked year files nothing holds to
+- [ ] Give `TestEveryFieldOfAStyleDraws` one name for the eight fallback
+  marker constants rather than two spelled-out lists
+  - **Issue**: `test_the_style_shares_no_character_with_a_module_marker`
+    (`test_py_maze.py:16738`) spells out all twelve marker names, and
+    `test_the_mode_markers_leave_seven_characters_behind` (`:16753`),
+    added by `1.0.0a20`, spells the eight fallback names out again. The
+    class hoists every other value two of its tests share to a class
+    constant - `STYLE`, `MARKERS`, `MODE_MARKERS`, `PICKUPS`, `HINTS` - so
+    these two hand-written lists are the one shared thing in it that is
+    not named, and each has to stay in step with `MazeStyle._fields` and
+    with `MODE_MARKERS` by hand. A ninth style field means editing both
+    lists on top of `STYLE`, `MARKERS` and the three counts the new test
+    pins, and a list left behind then fails as `len(fallbacks) != 7`
+    rather than naming the marker that went unlisted
+  - **Goal**: One class constant naming the eight fallback markers, with
+    the twelve-name list in the first test written as it plus the four
+    names `MODE_MARKERS` is built from, so a field added to `MazeStyle` is
+    one edit and the failure names the marker rather than a count
+  - From: Code Review Override - the untracked year files nothing holds to
+
 ## Fixes and Hardening
 
 Bug fixes and robustness improvements to the existing game. Completing an
@@ -499,9 +553,9 @@ None of these move the version.
     request and deletes it; so the override turn that reviewer queues always
     arrives with no review name on disk. The pair needs an override header to
     survive its own turn, which happens only on a partially applied override
-    run or behind a paused override item. Three checks have now been written
-    to wait for it: `Deferred GUI Test 2`'s agent note from 10-09-26, the
-    section retired on 11-24-26 after 46 days and 42 observed lines, and the
+    run or behind a paused override item. Two checks have now been written
+    to wait for it: `Deferred GUI Test 2`'s agent note from 10-09-26, which
+    was retired on 11-24-26 after 46 days and 42 observed lines, and the
     found issue that retirement raised, worked on 11-25-26 by re-aiming the
     live check at the invariant the cycle does produce - a deferred name
     written, found unchanged, promoted, and gone the turn after
