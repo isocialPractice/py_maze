@@ -238,8 +238,11 @@ left unread. What a tool writes is left out - `TODO-archive.md` and the
 entries into - because the shape of those is the roll's rather than this
 repository's. `.gitignore` names both, so neither is a document the
 repository carries: each is written beside a working copy its roll has run
-in, and a clone has neither. `CHANGELOG.md` opens with what that means for
-the two pointer lines the changelog roll writes above its entries.
+in, and a clone has neither. That `.gitignore` is read back for both
+patterns, so a run that drops or negates either one fails a test rather than
+leaving this paragraph and the three others that say the same thing wrong.
+`CHANGELOG.md` opens with what that means for the two pointer lines the
+changelog roll writes above its entries.
 
 What is inside a fenced code block is left out of that count, as MD012
 leaves it out: the blank lines in there belong to the code rather than to

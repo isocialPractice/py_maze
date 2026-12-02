@@ -7,6 +7,7 @@ import collections
 import contextlib
 import copy
 import doctest
+import fnmatch
 import importlib
 import inspect
 import io
@@ -54,6 +55,7 @@ TERMINAL_MODULES = ('msvcrt', 'termios', 'tty')
 # states something the package has to agree with
 CHANGELOG_PATH = os.path.join(PROJECT_ROOT, 'CHANGELOG.md')
 CONTRIBUTING_PATH = os.path.join(PROJECT_ROOT, 'CONTRIBUTING.md')
+GITIGNORE_PATH = os.path.join(PROJECT_ROOT, '.gitignore')
 LICENSE_PATH = os.path.join(PROJECT_ROOT, 'LICENSE')
 MANIFEST_PATH = os.path.join(PROJECT_ROOT, 'pyproject.toml')
 README_PATH = os.path.join(PROJECT_ROOT, 'README.md')
@@ -104,7 +106,10 @@ README_MAX_CHARACTERS = 30000
 # root for documents leave them out rather than measuring generated text.
 # Neither is tracked - .gitignore names both - so neither need be on disk
 # at all, and in a fresh clone neither is: each is written beside a
-# working copy its roll has run in
+# working copy its roll has run in. That last claim is this comment's
+# and three documents', and
+# TestRepositoryTextShape.test_the_generated_documents_are_the_ones_
+# gitignore_leaves_out is what holds all four to it
 #
 # The changelog's are matched on the pattern rather than named, because
 # there is one per year: a list of them is a list that falls behind on a
@@ -221,6 +226,41 @@ def root_documents():
     return {name for name in os.listdir(PROJECT_ROOT)
             if name.endswith('.md') and name != GENERATED_DOCUMENT
             and not ROLLED_CHANGELOG.match(name)}
+
+
+def gitignore_ignores(name):
+    # whether .gitignore, as the repository carries it, keeps a file of
+    # this name in the repository root out of the index
+    #
+    # The patterns are read in order and the last one to match wins,
+    # the way git reads them, so a `!` line below a pattern undoes it
+    # rather than being counted as a second pattern. Only the root is
+    # answered for: a line ending in a slash names a folder, which is
+    # not what any caller here is asking about, and a leading slash is
+    # already anchored at the root this reads
+    #
+    # Args:
+    #     name: The file name, without a folder in front of it
+    #
+    # Returns:
+    #     bool: True when the file would be ignored
+
+    ignored = False
+    for line in read_project_file(GITIGNORE_PATH).splitlines():
+        # git drops trailing whitespace from a pattern unless it is
+        # escaped, and the CHANGELOG-*.md line here carries one space
+        pattern = line.rstrip()
+        if not pattern or pattern.startswith('#') or pattern.endswith('/'):
+            continue
+
+        negated = pattern.startswith('!')
+        if negated:
+            pattern = pattern[1:]
+
+        if fnmatch.fnmatchcase(name, pattern.lstrip('/')):
+            ignored = not negated
+
+    return ignored
 
 
 def package_modules():
@@ -13195,6 +13235,50 @@ class TestRepositoryTextShape(unittest.TestCase):
                          'a document on one and not the other is either '
                          'unread or missing')
 
+    def test_the_generated_documents_are_the_ones_gitignore_leaves_out(self):
+        # four paragraphs say that the two generated documents are
+        # untracked, and that each is therefore written beside a
+        # working copy its roll has run in rather than carried by the
+        # repository: the preamble above the two pointer lines in
+        # CHANGELOG.md, the paragraph that leaves them out of the
+        # count in CONTRIBUTING.md, the same paragraph in
+        # docs/development.md, and the comment above GENERATED_DOCUMENT
+        # and ROLLED_CHANGELOG at the top of this file. This is the
+        # line that holds all four
+        #
+        # Nothing read any of them before. root_documents() matches
+        # the year files away by pattern and names TODO-archive.md,
+        # which it would do whether they were tracked or not, and
+        # TestDevelopmentFileTree.EXPECTED names .gitignore as a file
+        # the root carries rather than reading what is inside it - so
+        # `git add -f CHANGELOG-2026.md`, or dropping the
+        # CHANGELOG-*.md line from .gitignore, makes all four
+        # paragraphs false and fails nothing. 6a3fa34 and 1fdd8e2 are
+        # that drift happening: both year files were committed as
+        # tracked and three of the four paragraphs rewritten to
+        # describe documents the root carries, the files were run back
+        # out of the index the same day, and the suite was green
+        # throughout
+        #
+        # What the index holds is the stronger fact and the one the
+        # paragraphs are ultimately about, but reading it wants a
+        # subprocess and a checkout to run in. What .gitignore says is
+        # what each of the four paragraphs names as its reason, so
+        # that is what is read, and it answers in a source tree with
+        # no .git beside it
+        year_file = 'CHANGELOG-%s.md' % time.strftime('%Y')
+        self.assertRegex(year_file, ROLLED_CHANGELOG,
+                         'this sample has to be a name the changelog '
+                         'roll would write')
+
+        unnamed = [name for name in (GENERATED_DOCUMENT, year_file)
+                   if not gitignore_ignores(name)]
+
+        self.assertEqual(unnamed, [],
+                         'each of these is left out of the repository by '
+                         'four paragraphs that give .gitignore as the '
+                         'reason, and .gitignore no longer names it')
+
     def test_every_document_closes_every_fence_it_opens(self):
         # an opening fence with nothing closing it reads to the end of
         # its document, which takes the check above with it: every
@@ -16685,18 +16769,37 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
     # the field stops being read
     MARKERS = frozenset('* o.?~$X#&@')
 
-    # the four of those a mode lays over the maze itself, which belong
-    # to the mode rather than to the style and are drawn whatever a run
-    # is drawing in. These are the only markers a mode's play screen
-    # may legitimately carry, and so the only ones subtracted before a
-    # screen is read against the style it was drawn in: the seven
-    # characters left in MARKERS are exactly what the eight style
-    # fields fall back to - seven characters over eight fields because
-    # FRONTIER_MARKER and HINT_MARKER are both `?` - and taking those
-    # out as well removes every fallback the reading exists to catch
-    # before the comparison runs
-    MODE_MARKERS = frozenset([py_maze.CHASER_MARKER, py_maze.DOOR_MARKER,
-                              py_maze.BOX_MARKER, py_maze.GUIDE_MARKER])
+    # the eight of those a style field falls back to, named once for
+    # the two tests that read them rather than spelled out in each.
+    # One name to a field of MazeStyle, in the order the fields are
+    # written, so a ninth field is one line here on top of STYLE
+    # rather than a line in two hand-written lists - and
+    # test_the_twelve_named_markers_are_every_marker_the_module_
+    # defines fails by naming a marker left off, where the count this
+    # list used to be read by failed as `len(fallbacks) != 7`
+    FALLBACK_MARKER_NAMES = ('WALL_MARKER', 'OPEN_MARKER', 'PLAYER_MARKER',
+                             'SOLUTION_MARKER', 'FRONTIER_MARKER',
+                             'VISITED_MARKER', 'HINT_MARKER',
+                             'COLLECTIBLE_MARKER')
+
+    # and the four a mode lays over the maze itself, which MODE_MARKERS
+    # is built from below so that the names and the characters cannot
+    # drift apart
+    MODE_MARKER_NAMES = ('CHASER_MARKER', 'DOOR_MARKER', 'BOX_MARKER',
+                         'GUIDE_MARKER')
+
+    # those four as characters, which belong to the mode rather than to
+    # the style and are drawn whatever a run is drawing in. These are
+    # the only markers a mode's play screen may legitimately carry, and
+    # so the only ones subtracted before a screen is read against the
+    # style it was drawn in: the seven characters left in MARKERS are
+    # exactly what the eight style fields fall back to - seven
+    # characters over eight fields because FRONTIER_MARKER and
+    # HINT_MARKER are both `?` - and taking those out as well removes
+    # every fallback the reading exists to catch before the comparison
+    # runs
+    MODE_MARKERS = frozenset(getattr(py_maze, name)
+                             for name in MODE_MARKER_NAMES)
 
     # open cells of the fixed maze the solution does not run through,
     # so a pickup laid on one is a cell the solution overlay is not
@@ -16743,12 +16846,27 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
         self.assertEqual(len(set(self.STYLE)), len(self.STYLE))
         self.assertEqual(set(self.STYLE) & self.MARKERS, frozenset())
 
-        for name in ('WALL_MARKER', 'OPEN_MARKER', 'PLAYER_MARKER',
-                     'SOLUTION_MARKER', 'FRONTIER_MARKER', 'VISITED_MARKER',
-                     'HINT_MARKER', 'COLLECTIBLE_MARKER', 'CHASER_MARKER',
-                     'DOOR_MARKER', 'BOX_MARKER', 'GUIDE_MARKER'):
+        for name in self.FALLBACK_MARKER_NAMES + self.MODE_MARKER_NAMES:
             with self.subTest(marker=name):
                 self.assertIn(getattr(py_maze, name), self.MARKERS)
+
+    def test_the_twelve_named_markers_are_every_marker_the_module_defines(
+            self):
+        # the two lists above are written out by hand, and MARKERS is
+        # the characters they hold. A marker added to a module and left
+        # off both - the glyph a mode or a style field the roadmap
+        # still owes would arrive with - is read by nothing: the loop
+        # above walks the names it was given, and the counts below hold
+        # the lists against each other rather than against the module.
+        # So what the package exports is read back, and a marker left
+        # unlisted is named rather than reported as a count that moved
+        named = set(self.FALLBACK_MARKER_NAMES + self.MODE_MARKER_NAMES)
+        defined = {name for name in dir(py_maze)
+                   if name.endswith('_MARKER')}
+
+        self.assertEqual(defined, named,
+                         'a marker on one of these and not the other is '
+                         'either unread here or no longer defined')
 
     def test_the_mode_markers_leave_seven_characters_behind(self):
         # the figure both comments on MODE_MARKERS state, read off the
@@ -16758,13 +16876,11 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
         # markers, four of them a mode's, so what a style field can
         # fall back to is seven characters over eight fields,
         # FRONTIER_MARKER and HINT_MARKER both being `?`
-        fallbacks = frozenset(
-            getattr(py_maze, name)
-            for name in ('WALL_MARKER', 'OPEN_MARKER', 'PLAYER_MARKER',
-                         'SOLUTION_MARKER', 'FRONTIER_MARKER',
-                         'VISITED_MARKER', 'HINT_MARKER',
-                         'COLLECTIBLE_MARKER'))
+        fallbacks = frozenset(getattr(py_maze, name)
+                              for name in self.FALLBACK_MARKER_NAMES)
 
+        self.assertEqual(len(self.FALLBACK_MARKER_NAMES),
+                         len(py_maze.MazeStyle._fields))
         self.assertEqual(len(py_maze.MazeStyle._fields), 8)
         self.assertEqual(len(self.MARKERS), 11)
         self.assertEqual(len(self.MODE_MARKERS), 4)

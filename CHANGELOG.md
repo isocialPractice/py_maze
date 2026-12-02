@@ -30,11 +30,81 @@ written beside a working copy the roll has run in rather than into the
 repository: in a clone the entries they count are in this file's history
 rather than in a document on disk.
 
-> 26 earlier entries in `CHANGELOG-2026.md`, newest first.
+> 30 earlier entries in `CHANGELOG-2026.md`, newest first.
 
 > 1 earlier entry in `CHANGELOG-2025.md`, newest first.
 
-## [Unreleased]
+## [1.0.0a21] - 2026-12-02
+
+Two readings the suite had never had, both of claims it was already making.
+Four documents say the changelog's year files and the completed-items
+archive are untracked, and nothing read the one file all four name as the
+reason; two tests spelled the module's twelve marker names out by hand, and
+nothing held either list against the module that defines them. The
+documentation and chore work waiting under `## [Unreleased]` ships here,
+which is what that heading is for.
+
+### Added
+
+- **`test_the_generated_documents_are_the_ones_gitignore_leaves_out` reads
+  the `.gitignore` that four documents give as their reason.** `1.0.0a20`
+  rewrote the preamble of this file, the shape paragraph in
+  `CONTRIBUTING.md`, the same paragraph in `docs/development.md` and the
+  comment above `GENERATED_DOCUMENT` and `ROLLED_CHANGELOG` to say
+  `TODO-archive.md` and the `CHANGELOG-<year>.md` files are untracked, each
+  written beside a working copy its roll has run in rather than carried by
+  the repository. Nothing exercised any of them: `root_documents()` matches
+  the year files away by pattern whether they are tracked or not, and
+  `TestDevelopmentFileTree.EXPECTED` names `.gitignore` as a file the root
+  carries rather than reading what is inside it - so
+  `git add -f CHANGELOG-2026.md`, or dropping the `CHANGELOG-*.md` line,
+  made all four false and failed nothing. That is what `6a3fa34` and
+  `1fdd8e2` did between them on 11-23-26, and three of the paragraphs
+  stated the old state for two days with the suite green. The check reads
+  the patterns in file order and lets the last match win, the way git reads
+  them, so a `!` line below a pattern undoes it rather than counting as a
+  second pattern, and it wants no subprocess and no checkout. Measured both
+  ways: dropping the `CHANGELOG-*.md` line fails naming
+  `CHANGELOG-2026.md`, and appending `!TODO-archive.md` fails naming
+  `TODO-archive.md`
+- **`test_the_twelve_named_markers_are_every_marker_the_module_defines`
+  holds the suite's two marker lists against the package.** The names are
+  written out by hand and `MARKERS` is the characters they hold, so a
+  thirteenth marker - the glyph a style field or a mode the road map still
+  owes would arrive with - was read by nothing: the loop over the names
+  walks the list it was given, and the counts beside it hold the lists
+  against each other rather than against `py_maze`. What the package
+  exports is now read back, so a marker left off is named rather than
+  reported as a count that moved. Measured by defining a
+  `DOORWAY_MARKER` on the package: the failure reads `'DOORWAY_MARKER'`
+
+### Changed
+
+- **`TestEveryFieldOfAStyleDraws` names the eight fallback markers once,
+  rather than spelling them out in two tests.**
+  `test_the_style_shares_no_character_with_a_module_marker` listed all
+  twelve marker names and
+  `test_the_mode_markers_leave_seven_characters_behind`, added by
+  `1.0.0a20`, listed the eight fallbacks again. They were the one thing two
+  of the class's tests shared that it had not hoisted to a constant -
+  `STYLE`, `MARKERS`, `MODE_MARKERS`, `PICKUPS` and `HINTS` all are - and
+  each had to be kept in step with `MazeStyle._fields` and `MODE_MARKERS`
+  by hand. `FALLBACK_MARKER_NAMES` and `MODE_MARKER_NAMES` now hold them,
+  the twelve-name list is written as the two added together, `MODE_MARKERS`
+  is built from the second rather than from four `py_maze.` attributes
+  spelled out beside it, and the fallback count is read against
+  `len(MazeStyle._fields)` rather than against the literal `7`. A ninth
+  style field is one line here on top of `STYLE`, and the test above says
+  which marker went unlisted
+- **`CONTRIBUTING.md` and `docs/development.md` say the `.gitignore` claim
+  is read back.** Both paragraphs gave `.gitignore` as the reason the two
+  generated documents are left out of the shape count and left it there;
+  each now says the file is read back for both patterns, so a run that drops
+  or negates either one fails a test. What the index holds is a different
+  claim and is not read, so a `git add -f` that leaves `.gitignore` alone
+  still passes - the sentences are written to say what the check reads. The
+  comment above `GENERATED_DOCUMENT` names the check that holds all four
+  paragraphs
 
 ### Fixed
 
@@ -2068,326 +2138,3 @@ public surface.
   suite rather than a two-context `with` in `read_key`: the public
   `read_key` holds no `with` and no continuation, and no module under
   `py_maze/` carries one at all.
-
-## [3.0.1] - 2026-10-02
-
-> Corrected 2026-10-04 in 3.0.2: two of the entries below describe the
-> repository wrongly, and both are about where a reader is sent rather
-> than about what shipped.
->
-> The `maze_stats` call named under **Added** is the one that would still
-> work. `maze_stats` tests `path is UNSEARCHED` against the sentinel
-> `py_maze.analysis` itself holds, so an `analysis` module that built its
-> own `_Unsearched()` again would match the argument written there and
-> take the solved-here branch. The call that raises the quoted
-> `TypeError` out of `solution_runs` is
-> `maze_stats(grid, py_maze.UNSEARCHED)`, the package path, which is
-> `py_maze.solving`'s object: it is the receiving module that misreads a
-> sentinel it did not make, so the caller named has to be the one holding
-> the other module's object. The exception text and the test are right;
-> only the argument is the wrong one of the two.
->
-> The precedent cited under **Fixed** is neither where nor what it says.
-> The public `read_key` at `py_maze/keys.py:60` holds no `with` and no
-> line continuation, and no module under `py_maze/` carries one at all.
-> The two-context reading comes from the `TestPosixInput.read_key` helper
-> in `test_py_maze.py`, which wraps three contexts - `termios`, `tty` and
-> `standard_input`. What the re-wrap followed is the suite's convention
-> rather than any one instance of it: thirty-two `with` statements in
-> `test_py_maze.py` open with a trailing backslash and continue eight
-> characters further in.
->
-> The tag and the release for 3.0.1 are published, so both entries keep
-> the text they shipped with and this says what to read instead.
-
-A review of what 3.0.0 left behind in the places nothing but a person
-reads. Two of the four were lines that had lost their shape; the other two
-were promises the release made in prose with nothing behind them, both of
-them about what a reader is told. Every change here is in the suite, the
-changelog or the tests' own formatting: nothing a player does behaves
-differently and nothing is added to the public surface.
-
-### Added
-
-- `test_the_help_line_names_the_keys_it_sets_out_to_explain` and
-  `test_the_options_page_names_them_in_the_row_it_tables` in
-  `TestStatsOption`, holding the two places a reader of `--stats` looks
-  against the two keys they both undertake to name. This is the second
-  time the help line drifted from `docs/options.md` and the second time a
-  reader rather than a test caught it: 2.9.0 reworded the line and stopped
-  naming the tallies, the review after it found that by reading, and 3.0.0
-  put `cells` and `open` back. A run prints `cells 169   open 73`, and a
-  third rewording that dropped either word from `python -m py_maze --help`
-  left the whole suite passing. The help test asserts the pair is named
-  together rather than only present, because "the cells `--difficulty`
-  asks for" is still a "cells" and is exactly what 2.9.0's wording was
-  left holding.
-- `test_the_unsearched_sentinel_is_one_object_on_every_path` in
-  `TestPackageSurface`, asserting `py_maze.UNSEARCHED`,
-  `py_maze.solving.UNSEARCHED` and `from py_maze.analysis import
-  UNSEARCHED` are the one object. That identity is the whole of what keeps
-  code written against 2.9.0's import path working, and the major version
-  promised it in prose alone. The `__all__` comparison beside it passes on
-  sets of names, so an `analysis` module that built its own
-  `_Unsearched()` again would satisfy it while the two sentinels compared
-  unequal under `is`: `maze_stats(grid, py_maze.analysis.UNSEARCHED)`
-  would take the other module's object for a real route and raise
-  `TypeError: object of type '_Unsearched' has no len()` out of
-  `solution_runs`. The two tests that name the sentinel both reach it as
-  `py_maze.UNSEARCHED` and never touched the other two paths.
-
-### Fixed
-
-- The two-context `with` in
-  `test_a_chase_over_an_unsolvable_maze_pays_for_one_search` is wrapped
-  the way the rest of the file wraps one. It was a single 144-character
-  line: the backslash and the newline that belonged between
-  `mock.patch.object(py_maze.game, 'solve_maze')` and
-  `mock.patch.object(py_maze.solving, 'solve_maze')` had arrived as
-  seventeen spaces. Every other line in the file is 85 characters or
-  under, and the same two-context `with` in `read_key` is written with a
-  trailing backslash and the second context on its own line. The test
-  passed either way, so nothing reported it.
-- `CHANGELOG.md` no longer carries two blank lines between the blockquote
-  3.0.0 added over `## [2.9.0]` and the paragraph under it. It was the
-  only pair of consecutive blank lines in this file, `README.md`,
-  `TODO.md`, `CONTRIBUTING.md` or any page under `docs/`, and it is what
-  markdownlint MD012 names.
-- `docs/library.md` and `py_maze/solving.py`' module docstring name
-  `Chaser.chasing` among the calls that read a `path`. 3.0.0 moved its
-  default to `UNSEARCHED` because it reads one exactly as `maze_progress`
-  and `maze_stats` do, then stated that reading for those two alone -
-  "Every call that takes one ... believed by both" - so the page that
-  tables `Chaser.chasing(now, grid, cell, path)` said nothing about the
-  `None` it now takes at its word, and a caller handing one over waits on
-  a chase that never begins. Read the other way the same sentence
-  over-claimed: `solution_runs`, `solution_overlay` and
-  `MazeGenerator.to_string` take a `path`, never search, and raise
-  `TypeError` on `py_maze.UNSEARCHED`. Both places now name the three
-  calls that search and say the sentinel is not the others' to take.
-
-## [3.0.0] - 2026-09-30
-
-The version number the last release needed. 2.9.0 taught `maze_stats` to
-read `None` as "searched, no way through" and shipped that under a minor
-version, which a caller pinned to a compatible range could not have
-expected. This release carries the break under the major version Semantic
-Versioning asks for, and settles the half of it that was left behind:
-`maze_progress` had gone on reading the same value the old way, so one
-package said two opposite things with the one argument.
-
-### Added
-
-- `test_a_search_that_found_no_route_is_not_run_again` and
-  `test_a_caller_holding_no_route_at_all_asks_for_the_search` in
-  `TestMazeProgress`, the pair `TestMazeStats` already carried for the same
-  argument. Nothing held the two readers against each other before, which
-  is how they came to disagree.
-- `test_a_chase_over_an_unsolvable_maze_pays_for_one_search`, counting the
-  searches ten ticks of that chase buy. One, taken when the game was built.
-- `test_a_chaser_left_to_measure_the_maze_itself_still_starts`, which is
-  what a `path` default of `None` on `Chaser.chasing` would now fail: a
-  caller leaving the route out would have had its "not searched" read as
-  "no way through", and no chase would ever have begun.
-
-### Changed
-
-- **The major version.** 2.9.0's `maze_stats` change is a
-  backwards-incompatible change to a function in `py_maze.__all__` and
-  tabled on `docs/library.md`, which Semantic Versioning clause 8 makes a
-  major release: a consumer pinned to `py_maze>=2.8,<3` took it
-  automatically and read `solution` as `None` for a maze with a 34-step
-  route, with nothing raised. The tag and the GitHub release for 2.9.0 are
-  published, and clause 3 says a released version is not modified, so its
-  entry below keeps its number and this is the version the break belongs
-  to. Both halves of it are declared here.
-- `maze_progress(grid, cell, None)` now reports `None` rather than solving
-  the maze, which is the reading `maze_stats` took in 2.9.0. `None` is the
-  answer a caller brings back from a search that found no way through and
-  it is taken at its word; asking for the search is done by leaving `path`
-  out, or by passing `UNSEARCHED`. This is the second incompatibility the
-  major version covers: a caller that passed `None` explicitly to mean
-  "solve it for me" wants `UNSEARCHED` or an omitted argument.
-- `Chaser.chasing`'s `path` default moved to `UNSEARCHED` with it. It
-  forwards the argument to `maze_progress` untouched, so a default of
-  `None` would have been believed and a caller that left the route out
-  would have watched a chase never start.
-- `UNSEARCHED` now lives in `py_maze.solving`, the module that searches for
-  a route, and is re-exported from `py_maze.analysis` where it first
-  shipped. `py_maze.UNSEARCHED`, `py_maze.solving.UNSEARCHED` and
-  `from py_maze.analysis import UNSEARCHED` are all the one object, so
-  nothing written against 2.9.0's import path moves.
-- The `--stats` help line names `cells` and `open` as the keys it is
-  describing, the way the `docs/options.md` row and its paragraph do. 2.9.0
-  rewrote the line to say the count is taken over the drawn picture rather
-  than over the cells of `--difficulty` and stopped naming the tallies, so
-  the only "cells" left in it was the thing the tally is not: a reader who
-  saw `cells 169` and went to `--help` for what it counts was pointed at
-  `--difficulty`. The picture-rather-than-cells distinction 2.9.0 added is
-  kept, and the `docs/options.md` table row now names the two keys as its
-  own paragraph already did.
-
-### Fixed
-
-- A chase over a maze with no way through no longer solves it on every
-  tick. `MazeGame` searches once when it is built and forwards what that
-  search came back with, so a `None` travelled through `Chaser.chasing`
-  into `maze_progress`, which read it as "not searched" and searched again;
-  measured on a chase-mode game over a three-row unsolvable grid, ten ticks
-  ran ten breadth-first searches, each one answering `None`. The chase
-  cannot begin on such a maze either way, and paying to find that out again
-  every tick was the cost of the two readings disagreeing.
-- `docs/library.md` states the reading of `path` once, under **Solving**,
-  for both of the calls that take one. It taught the two readings within
-  fifteen lines of each other before, and the two paragraphs did not agree.
-
-## [2.9.0] - 2026-09-28
-
-> The `maze_stats` change below is backwards-incompatible and shipped here
-> under a minor version. 3.0.0 is the version it belongs to, and declares
-> it; this entry keeps its number because the tag and the release for it
-> are published.
-
-A review of what 2.8.0 shipped, and of what it said about it. The
-measurements themselves were right: every tally `--stats` printed was the
-correct reading of the maze it was given. What had drifted was everything
-around them - the feature never reached the front page of the site, the two
-places a reader of the flag looks never said what `cells` counts, the one
-reading `stats_lines` was built to distinguish was only ever tested from one
-side, and two comments claimed a second search was avoided in a case where
-it was not.
-
-### Added
-
-- `UNSEARCHED`, the default for `maze_stats`' `path`, exported from
-  `py_maze.analysis` and from the package. It stands for a caller that has
-  not looked for a route, which is what separates it from `None` - the
-  answer a caller brings back from a search that found no way through. A run
-  forwarding a route it may or may not be holding passes one or the other
-  rather than collapsing both into `None`.
-- The **Measurements** bullet in the `## Features` list on `docs/index.md`.
-  The 2.8.0 run added it to `README.md` alone, so the page a reader of the
-  site lands on never mentioned `--stats` while the repository's own front
-  page did.
-- `test_the_site_lists_the_features_the_readme_does`, holding the two
-  `## Features` lists against each other bullet for bullet. The site's list
-  carries no emoji and wraps differently, so both are read as text and the
-  emoji is taken off the README's - which leaves the wording, and nothing
-  else, to agree. Nothing compared the two lists before, which is how one
-  could gain a bullet and the other not.
-- `test_a_route_of_no_steps_prints_as_a_number`, the other side of the
-  reading `stats_lines` exists to make. Three characters across is the
-  narrowest grid `has_ends` admits and it leaves one column that is not a
-  border, so `find_entrance` and `find_exit` both answer with the single
-  open cell in it: the route between them takes no steps and prints
-  `solution 0`. Only `solution none` was tested before, by a case asserting
-  `solution 0` was absent - the claim read backwards.
-- Three tests for the search that is no longer run twice:
-  `test_a_search_that_found_no_route_is_not_run_again` and
-  `test_a_caller_holding_no_route_at_all_asks_for_the_search` in
-  `TestMazeStats`, and
-  `test_a_run_reporting_no_route_does_not_search_a_second_time` in
-  `TestStatsOption`, which drives `--load <unsolvable> -q -S --stats` and
-  counts the searches.
-
-### Changed
-
-- `maze_stats(grid, None)` now reports `solution` as `None` rather than
-  solving the maze. `None` is the answer a caller brings back from a search
-  that found no way through, and it is taken at its word; asking for the
-  search is done by leaving `path` out, or by passing `UNSEARCHED`. This is
-  the one incompatibility in this release: a caller written against 2.8.0
-  that passes `None` explicitly to mean "solve it for me" gets `None` back
-  instead of a measured route, and wants `UNSEARCHED` or an omitted
-  argument.
-- The `--stats` help line and the `docs/options.md` table row now say that
-  `cells` and `open` are counted over the maze as it is drawn rather than
-  over the cells `--difficulty` and `--width` are given in, with a paragraph
-  on the options page working it through: `python -m py_maze -d easy
-  --stats` reports `cells 169` for a maze of 6 by 6 cells, which is 13
-  characters each way. The docstring and `docs/library.md` already said
-  "every position of the grid"; the two places a reader of the flag looks
-  said "how many cells it has" and "cells, open cells", and 169 is neither
-  6, nor 36, nor the 13 of the rendered width.
-
-### Fixed
-
-- A run that searched a maze and found no way through no longer searches it
-  again to measure it. `solution` was `None` both for a maze `--solve` could
-  not cross and for a run that never asked, so `maze_stats` could not tell
-  the two apart and solved the maze a second time; measured on `--load
-  <unsolvable> -q -S --stats`, that was two breadth-first searches, one in
-  `py_maze/cli.py` and one in `py_maze/analysis.py`. The tally printed was
-  right either way, and the waste only ever fell on a run about to exit
-  `EXIT_NO_WAY_THROUGH`, but the comments in both files said the second
-  search was avoided and it was not. `cli` now passes the route it holds
-  only when it searched for one, and both comments say what is true.
-
-## [2.8.0] - 2026-09-26
-
-Reading a maze, beside carving one, solving one and drawing one. Every
-measurement here is taken from a grid that already exists, so a generated
-maze and one read out of a file are measured the same way and nothing about
-the maze changes for having been measured. The one reader that already
-existed is the reason the rest do: `braid_maze` has always had to find the
-dead ends before it could open them, and that reading was locked inside
-`py_maze/generation.py` where nothing else could ask for it. It is now the
-public `dead_ends`, so what a braid acts on and what a report counts are one
-reading rather than two that have to be kept agreeing.
-
-### Added
-
-- `py_maze/analysis.py`, a module for measuring a maze rather than making
-  one. It imports the grid and the solver and nothing else, so it joins the
-  modules that leave the terminal alone, and it modifies nothing: a
-  measurement is taken and handed back.
-- `dead_ends(grid)`, yielding every cell inside a maze with one way in and no
-  way on, in reading order. This is the reading `braid_maze` takes before it
-  opens a share of them, moved out of `py_maze/generation.py` where it was a
-  private helper nothing else could reach. The entrance and the exit are left
-  out: both sit on the border with a single open neighbour apiece, and
-  neither is a dead end to open.
-- `junctions(grid)`, yielding every cell where three or more ways meet. Three
-  open neighbours is a fork and four a crossroads, while two is a corridor
-  passing through, so counting them is what says how much branching a carver
-  left rather than eyeballing the picture. Braiding a maze makes more of
-  them, every dead end opened joining a cell to the corridor behind it.
-- `longest_corridor(grid)`, the cells in the longest unbroken straight run,
-  across a row or down a column. It is how far a maze can be crossed without
-  turning. It says nothing on its own about which carver made the maze -
-  measured across the three, the algorithm with the longest run is not the
-  same one from seed to seed - so the comparison between them stays a number
-  to be measured rather than one predicted here.
-- `maze_stats(grid, path)`, the whole of the above as one dictionary: `cells`
-  for every position of the grid, `open` for the ones the player can stand
-  on, `dead_ends`, `junctions`, `longest_corridor`, and `solution` for the
-  steps the shortest route takes. `cells` and `open` are counted over the
-  same positions, so the second reads as a share of the first. The solution
-  is the one measurement that has to be searched for, so a caller holding a
-  route already passes it as `path` rather than paying for a second search,
-  the way `maze_progress` already takes one. A maze with no way through has
-  no route to measure and reports `None` for it, the rest of the
-  measurements still being there to take.
-- `--stats`, printing those measurements under the maze it measured. The
-  picture is exactly the one a run without the flag draws: the tallies go
-  under it rather than into it, above the seed line, and the flag adds
-  nothing to the maze itself. A quiet run reports them too - `--quiet` drops
-  what was never asked for, and this was asked for, which is how `--solve`
-  is already read - while a `--format json` run prints its document alone.
-  There is no short flag: `-s` is the seed and `-S` solves, and no letter
-  left reads as this.
-- `stats_lines(stats)`, what `--stats` prints, written the way `status_line`
-  writes the tally under a maze being played rather than as a table, so the
-  two read alike. Two lines rather than one: six tallies on a single line
-  runs past an 80 column terminal, and the split falls between what the maze
-  is made of and how far through it goes.
-
-### Changed
-
-- `py_maze/generation.py` reads its dead ends from `py_maze.analysis` rather
-  than finding them itself. `braid_maze` behaves exactly as it did, taking
-  the same random numbers in the same order, so a seed braids the maze it
-  always braided.
-- The library page checks every `>>>` example on it rather than only the
-  first. The new one under **Measuring a maze** would otherwise have been
-  prose nothing ran, which is the drift the check exists to catch.

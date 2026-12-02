@@ -219,7 +219,11 @@ than being left unread. The ones a tool writes are left out, those being
 verbatim under a heading the roll writes, so its shape belongs to the roll
 rather than to this repository. Neither is in the repository at all -
 `.gitignore` names both - so each is written beside a working copy its roll
-has run in, and a fresh clone carries neither. That is what the
+has run in, and a fresh clone carries neither. That `.gitignore` is read back
+for both patterns, so a run that drops or negates either one fails a test
+rather than leaving this paragraph and the three others that say the same
+thing wrong.
+That is what the
 `> N earlier entries in CHANGELOG-<year>.md` lines above the entries in
 `CHANGELOG.md` are: the changelog roll's own output, naming files of that
 kind, with the entries they count held in this repository's history rather
