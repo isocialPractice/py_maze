@@ -92,10 +92,12 @@ which is what that heading is for.
   by hand. `FALLBACK_MARKER_NAMES` and `MODE_MARKER_NAMES` now hold them,
   the twelve-name list is written as the two added together, `MODE_MARKERS`
   is built from the second rather than from four `py_maze.` attributes
-  spelled out beside it, and the fallback count is read against
-  `len(MazeStyle._fields)` rather than against the literal `7`. A ninth
-  style field is one line here on top of `STYLE`, and the test above says
-  which marker went unlisted
+  spelled out beside it, and the eight names are held against
+  `len(MazeStyle._fields)`. The character counts the test already pinned are
+  unchanged - `len(MARKERS)` at eleven, `len(MODE_MARKERS)` at four and
+  `len(fallbacks)` at seven - so a ninth style field is one line in that
+  list rather than a line in two, on top of `STYLE`, `MARKERS` and those
+  three figures, and the test above says which marker went unlisted
 - **`CONTRIBUTING.md` and `docs/development.md` say the `.gitignore` claim
   is read back.** Both paragraphs gave `.gitignore` as the reason the two
   generated documents are left out of the shape count and left it there;
