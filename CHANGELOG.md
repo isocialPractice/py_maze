@@ -30,9 +30,62 @@ written beside a working copy the roll has run in rather than into the
 repository: in a clone the entries they count are in this file's history
 rather than in a document on disk.
 
-> 30 earlier entries in `CHANGELOG-2026.md`, newest first.
+> 31 earlier entries in `CHANGELOG-2026.md`, newest first.
 
 > 1 earlier entry in `CHANGELOG-2025.md`, newest first.
+
+## [1.0.0a22] - 2026-12-04
+
+The two readings `1.0.0a21` added, each held to the claim its own comment
+made. One read `dir(py_maze)` for markers a module defines, which is the
+exported half of what it was written to catch; the other reads
+`.gitignore` while the comment naming it said the files were untracked.
+Both are the suite's own text rather than the package's, so nothing a run
+of `py_maze` does changes here.
+
+### Changed
+
+- **`test_the_twelve_named_markers_are_every_marker_the_module_defines`
+  reads the modules rather than the package.** `dir(py_maze)` holds what
+  `py_maze/__init__.py` re-exports, and the comment above the check opens
+  on the case that reading does not cover - a marker added to a module and
+  left off both hand-written lists. Measured by defining
+  `DOORWAY_MARKER = '%'` in `py_maze/rendering.py` and leaving it out of
+  `rendering.__all__`: the suite stayed green at 1321 tests and the check
+  never saw it, because an unexported name is absent from the package's
+  own `dir()`. A `modules()` helper on the class now imports every module
+  the tree carries and the check reads the union of their `*_MARKER`
+  attributes, so the same plant fails by name with `'DOORWAY_MARKER'`.
+  The modules come from `package_modules()` rather than from
+  `PACKAGE_MODULES`, so `__init__.py`, `__main__.py` and a module added to
+  the package and to nothing else are all read -
+  `test_the_width_is_read_for_every_module_the_package_carries` holds the
+  tuple to the tree in one direction only
+- **The comment on `FALLBACK_MARKER_NAMES` says what a ninth style field
+  actually costs.** It read "a ninth field is one line here on top of
+  `STYLE`", where the same class pins `MARKERS` as a hand-written
+  `frozenset('* o.?~$X#&@')` and
+  `test_the_mode_markers_leave_seven_characters_behind` holds
+  `len(MazeStyle._fields)` at `8`, `len(MARKERS)` at `11` and
+  `len(fallbacks)` at `7` as literals: six edits, all of them in that
+  class. The `1.0.0a21` entry named all six and the comment named two, so
+  the comment is the half that moved. The three literals stay deliberate -
+  each holds a figure a comment states in prose, and `1.0.0a19`'s comments
+  said eight characters where there were seven, which is what pinning them
+  caught - and reading them off the lists instead would make the claim
+  cheap and leave the prose unheld
+- **The comment above `GENERATED_DOCUMENT` says what its check reads.** It
+  said the two generated documents are untracked, that `.gitignore` names
+  both, and that
+  `test_the_generated_documents_are_the_ones_gitignore_leaves_out` "is what
+  holds all four to it" - four paragraphs including the untracked claim.
+  The check reads `.gitignore` and not the index, so the untracked claim is
+  the one thing it does not hold: `git add -f CHANGELOG-2026.md` with
+  `.gitignore` left alone puts the year file in the index and passes.
+  `CONTRIBUTING.md`, `docs/development.md` and the `1.0.0a21` entry were
+  all written to that limit in the same turn; the comment that names the
+  check was left making the strongest of the four claims, and now says the
+  same thing they do
 
 ## [1.0.0a21] - 2026-12-02
 
@@ -2083,60 +2136,3 @@ covers.
   automation drafts into. A draft there is written for a person to read and
   is not repository history, so it is kept out of commits the way
   `test-results/` and `.tmp/` already are.
-
-## [3.0.2] - 2026-10-04
-
-A review of what 3.0.1 said about itself, and of what it repaired without
-leaving anything watching. Two of its entries send a reader to the wrong
-place in the repository; both are corrected in a blockquote over the entry
-rather than rewritten, since the tag and the release for it are published.
-The other two changes are the shapes it fixed by hand, which have tests
-now. Nothing a player does behaves differently and nothing is added to the
-public surface.
-
-### Added
-
-- `TestRepositoryTextShape`, holding the two shapes 3.0.1 found by reading.
-  `test_no_line_of_the_suite_runs_past_the_width_it_keeps_to` reads
-  `test_py_maze.py` against the 85 characters it is written to, which is
-  what the collapsed continuation broke: the backslash and the newline had
-  arrived as seventeen spaces, and the 144-character line they left was
-  valid Python that passed the whole suite.
-  `test_no_document_carries_two_blank_lines_in_a_row` reads `CHANGELOG.md`,
-  `README.md`, `TODO.md`, `CONTRIBUTING.md` and every page under `docs/`
-  for the pair markdownlint MD012 names. No markdownlint runs here -
-  `.github/workflows/tests.yml` is `python -m unittest discover -v` and is
-  the only check either workflow makes - so the suite is where that pair
-  can be caught. Both tests name the file and the line they fail on, and
-  both were run against the shape they guard: a 142-character comment, and
-  a doubled blank line in `CHANGELOG.md` and again in `docs/options.md`,
-  each failed the test written for it.
-- The paragraph on the suite's own width in `CONTRIBUTING.md`, and the
-  sentences on the shape of the documents in `CONTRIBUTING.md` and
-  `docs/development.md`, so the two checks are written down beside the rest
-  of what the suite reads of its own files.
-
-### Changed
-
-- The comment over
-  `test_the_unsearched_sentinel_is_one_object_on_every_path` says why the
-  `from py_maze.analysis import UNSEARCHED` under it is there. It is the
-  only function-level import in the suite, and the assert it feeds cannot
-  disagree with the `py_maze.analysis.UNSEARCHED` assert two lines down,
-  both being a `getattr` on the same module at the same moment. The form is
-  what 3.0.1 undertook to keep working and what code written against 2.9.0
-  carries, so it is asserted as a caller writes it rather than dropped as a
-  duplicate path.
-
-### Fixed
-
-- The blockquote over `## [3.0.1]` corrects the two entries that describe
-  the repository wrongly. The `maze_stats` call that would raise is the one
-  handed the package's sentinel, not the one handed the sentinel
-  `py_maze.analysis` holds: that second object is the one `maze_stats`
-  compares against, so it is the argument read as "not searched" rather
-  than as a route, and the direction is the whole point of the entry. The
-  precedent for the re-wrapped `with` is a three-context helper in the
-  suite rather than a two-context `with` in `read_key`: the public
-  `read_key` holds no `with` and no continuation, and no module under
-  `py_maze/` carries one at all.

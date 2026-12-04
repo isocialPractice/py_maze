@@ -30,64 +30,6 @@ into a `## Complete` section at the bottom of this file.
   style that stops drawing what the documentation shows fails the suite
   - From: Rendering Styles and Character Sets
 
-### Code Review Override - the two readings and what they do not hold
-
-#### Resolve Issues
-
-- [ ] Named Fallbacks 1
-  - **Issue**: the new
-    `test_the_twelve_named_markers_are_every_marker_the_module_defines`
-    (`test_py_maze.py:16853`) reads `dir(py_maze)`, which holds what the
-    package re-exports and not what a module defines, while its own comment
-    opens on the case that reading does not cover - "A marker added to a
-    module and left off both ... is read by nothing". Measured by defining
-    `DOORWAY_MARKER = '%'` in `py_maze/rendering.py` and leaving it out of
-    `rendering.__all__`: the full suite is green at 1321 tests and the new
-    check never sees it. Adding the same name to `rendering.__all__` and to
-    the `py_maze/__init__.py` re-export does fail it by name, so only the
-    exported half of the hole the item was queued for is closed, and the
-    glyph a style field or a mode the roadmap still owes is as likely to
-    arrive unexported as not. The comment on `FALLBACK_MARKER_NAMES`
-    (`test_py_maze.py:16775`) then says a ninth style field is "one line
-    here on top of `STYLE`", where the same class still pins `MARKERS` as a
-    hand-written `frozenset('* o.?~$X#&@')` and
-    `test_the_mode_markers_leave_seven_characters_behind` still holds
-    `len(MazeStyle._fields)` at `8`, `len(MARKERS)` at `11` and
-    `len(fallbacks)` at `7` as literals - six edits for a ninth field, not
-    the two the comment names
-  - **Goal**: Read the modules rather than the package, so a marker a
-    module defines and does not export is named rather than missed:
-    `package_modules()` and `PACKAGE_MODULES` are both already in the file,
-    and the union of each module's `*_MARKER` attributes is what the
-    comment claims is held. Then either say the ninth-field cost as it is,
-    naming `MARKERS` and the three literal counts beside `STYLE` and the
-    list, or read those counts off the lists so the claim becomes true
-  - From: Code Review Override - the untracked year files nothing holds to
-- [ ] Gitignore Reading 1
-  - **Issue**: the comment above `GENERATED_DOCUMENT` (`test_py_maze.py:107`)
-    says "Neither is tracked - `.gitignore` names both", then that "That
-    last claim is this comment's and three documents', and
-    `TestRepositoryTextShape.`
-    `test_the_generated_documents_are_the_ones_gitignore_leaves_out` is what
-    holds all four to it". The check reads `.gitignore` and not the index,
-    so the untracked claim is the one thing it does not hold. Measured with
-    `git add -f CHANGELOG-2026.md` and `.gitignore` left alone: the year file
-    is in the index, the comment's claim is false, and the suite is green at
-    1321 tests. The same turn wrote that limit into the other three places -
-    `CONTRIBUTING.md` and `docs/development.md` each say the file "is read
-    back for both patterns, so a run that drops or negates either one fails
-    a test", and the `1.0.0a21` entry says outright that "a `git add -f` that
-    leaves `.gitignore` alone still passes" - and left the comment that
-    names the check making the strongest of the four claims
-  - **Goal**: Say in that comment what the check reads, the way the two
-    documents now do: `.gitignore` naming both patterns is what is held to,
-    and a run that drops or negates either line fails. Reading the index
-    instead - `git ls-files` through the `subprocess` the suite already
-    imports - would make the comment true as written, at the cost of a check
-    that cannot run outside a checkout; the archived item weighed those two
-    and chose `.gitignore`, so the comment is the half to move
-  - From: Code Review Override - the untracked year files nothing holds to
-
 ## Fixes and Hardening
 
 Bug fixes and robustness improvements to the existing game. Completing an
@@ -3754,6 +3696,59 @@ None of these move the version.
     the twelve-name list in the first test written as it plus the four
     names `MODE_MARKERS` is built from, so a field added to `MazeStyle` is
     one edit and the failure names the marker rather than a count
+  - From: Code Review Override - the untracked year files nothing holds to
+- [x] Named Fallbacks 1
+  - **Issue**: the new
+    `test_the_twelve_named_markers_are_every_marker_the_module_defines`
+    (`test_py_maze.py:16853`) reads `dir(py_maze)`, which holds what the
+    package re-exports and not what a module defines, while its own comment
+    opens on the case that reading does not cover - "A marker added to a
+    module and left off both ... is read by nothing". Measured by defining
+    `DOORWAY_MARKER = '%'` in `py_maze/rendering.py` and leaving it out of
+    `rendering.__all__`: the full suite is green at 1321 tests and the new
+    check never sees it. Adding the same name to `rendering.__all__` and to
+    the `py_maze/__init__.py` re-export does fail it by name, so only the
+    exported half of the hole the item was queued for is closed, and the
+    glyph a style field or a mode the roadmap still owes is as likely to
+    arrive unexported as not. The comment on `FALLBACK_MARKER_NAMES`
+    (`test_py_maze.py:16775`) then says a ninth style field is "one line
+    here on top of `STYLE`", where the same class still pins `MARKERS` as a
+    hand-written `frozenset('* o.?~$X#&@')` and
+    `test_the_mode_markers_leave_seven_characters_behind` still holds
+    `len(MazeStyle._fields)` at `8`, `len(MARKERS)` at `11` and
+    `len(fallbacks)` at `7` as literals - six edits for a ninth field, not
+    the two the comment names
+  - **Goal**: Read the modules rather than the package, so a marker a
+    module defines and does not export is named rather than missed:
+    `package_modules()` and `PACKAGE_MODULES` are both already in the file,
+    and the union of each module's `*_MARKER` attributes is what the
+    comment claims is held. Then either say the ninth-field cost as it is,
+    naming `MARKERS` and the three literal counts beside `STYLE` and the
+    list, or read those counts off the lists so the claim becomes true
+  - From: Code Review Override - the untracked year files nothing holds to
+- [x] Gitignore Reading 1
+  - **Issue**: the comment above `GENERATED_DOCUMENT` (`test_py_maze.py:107`)
+    says "Neither is tracked - `.gitignore` names both", then that "That
+    last claim is this comment's and three documents', and
+    `TestRepositoryTextShape.`
+    `test_the_generated_documents_are_the_ones_gitignore_leaves_out` is what
+    holds all four to it". The check reads `.gitignore` and not the index,
+    so the untracked claim is the one thing it does not hold. Measured with
+    `git add -f CHANGELOG-2026.md` and `.gitignore` left alone: the year file
+    is in the index, the comment's claim is false, and the suite is green at
+    1321 tests. The same turn wrote that limit into the other three places -
+    `CONTRIBUTING.md` and `docs/development.md` each say the file "is read
+    back for both patterns, so a run that drops or negates either one fails
+    a test", and the `1.0.0a21` entry says outright that "a `git add -f` that
+    leaves `.gitignore` alone still passes" - and left the comment that
+    names the check making the strongest of the four claims
+  - **Goal**: Say in that comment what the check reads, the way the two
+    documents now do: `.gitignore` naming both patterns is what is held to,
+    and a run that drops or negates either line fails. Reading the index
+    instead - `git ls-files` through the `subprocess` the suite already
+    imports - would make the comment true as written, at the cost of a check
+    that cannot run outside a checkout; the archived item weighed those two
+    and chose `.gitignore`, so the comment is the half to move
   - From: Code Review Override - the untracked year files nothing holds to
 
 </details>

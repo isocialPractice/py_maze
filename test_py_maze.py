@@ -106,10 +106,16 @@ README_MAX_CHARACTERS = 30000
 # root for documents leave them out rather than measuring generated text.
 # Neither is tracked - .gitignore names both - so neither need be on disk
 # at all, and in a fresh clone neither is: each is written beside a
-# working copy its roll has run in. That last claim is this comment's
-# and three documents', and
+# working copy its roll has run in. That .gitignore is read back for
+# both patterns by
 # TestRepositoryTextShape.test_the_generated_documents_are_the_ones_
-# gitignore_leaves_out is what holds all four to it
+# gitignore_leaves_out, so a run that drops or negates either line
+# fails a test rather than leaving this comment and the three
+# documents that say the same thing wrong. What the index holds is the
+# stronger fact and is not what is read: a `git add -f` on either file
+# leaves .gitignore alone and still passes, which is the limit
+# CONTRIBUTING.md, docs/development.md and the 1.0.0a21 entry now
+# state and this comment used to overstate
 #
 # The changelog's are matched on the pattern rather than named, because
 # there is one per year: a list of them is a list that falls behind on a
@@ -16772,11 +16778,22 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
     # the eight of those a style field falls back to, named once for
     # the two tests that read them rather than spelled out in each.
     # One name to a field of MazeStyle, in the order the fields are
-    # written, so a ninth field is one line here on top of STYLE
-    # rather than a line in two hand-written lists - and
+    # written. Because the names are here rather than only the count,
     # test_the_twelve_named_markers_are_every_marker_the_module_
     # defines fails by naming a marker left off, where the count this
     # list used to be read by failed as `len(fallbacks) != 7`
+    #
+    # A ninth field costs six edits rather than the one line here this
+    # comment used to claim, and all six are in this class: the field
+    # in STYLE, a line here, a character in MARKERS above, and the
+    # three counts
+    # test_the_mode_markers_leave_seven_characters_behind pins as
+    # literals - `len(MazeStyle._fields)` at 8, `len(MARKERS)` at 11
+    # and `len(fallbacks)` at 7. Those three are deliberate: each
+    # holds a figure a comment states in prose, and 1.0.0a19's
+    # comments said eight characters where there were seven, which is
+    # what pinning them caught. Reading them off the lists instead
+    # would make this claim cheap and leave the prose unheld
     FALLBACK_MARKER_NAMES = ('WALL_MARKER', 'OPEN_MARKER', 'PLAYER_MARKER',
                              'SOLUTION_MARKER', 'FRONTIER_MARKER',
                              'VISITED_MARKER', 'HINT_MARKER',
@@ -16838,6 +16855,27 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
 
         return frames
 
+    def modules(self):
+        # every module of the package, imported, so that what a module
+        # defines can be read rather than what the package re-exports
+        #
+        # The tree is walked through package_modules() rather than read
+        # off PACKAGE_MODULES so that __init__.py, __main__.py, and a
+        # module added to the package and to nothing else are all read.
+        # The width check above holds PACKAGE_MODULES to the tree in
+        # one direction only - every name in it is a file - so a new
+        # module is a file the walk finds and the tuple has not heard
+        # of
+        #
+        # Yields:
+        #     module: Each one, the package itself included
+
+        for path in package_modules():
+            name = path[:-len('.py')].replace('/', '.')
+            if name.endswith('.__init__'):
+                name = name[:-len('.__init__')]
+            yield importlib.import_module(name)
+
     def test_the_style_shares_no_character_with_a_module_marker(self):
         # what makes every test below mean anything. Without it a
         # field read off the style is the character the module would
@@ -16858,11 +16896,22 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
         # still owes would arrive with - is read by nothing: the loop
         # above walks the names it was given, and the counts below hold
         # the lists against each other rather than against the module.
-        # So what the package exports is read back, and a marker left
-        # unlisted is named rather than reported as a count that moved
+        # So the modules are read back, and a marker left unlisted is
+        # named rather than reported as a count that moved
+        #
+        # dir(py_maze) was what this read until 1.0.0a22, and it holds
+        # what the package re-exports rather than what a module
+        # defines. That covered half the hole this check was written
+        # for: a DOORWAY_MARKER added to py_maze/rendering.py and left
+        # out of rendering.__all__ is defined, unexported, absent from
+        # the package's own dir(), and was passed over in silence by
+        # the reading that was meant to name it. __all__ is the line a
+        # new constant is easiest to miss, so the unexported half is
+        # the likelier one for the glyph still owed to arrive in
         named = set(self.FALLBACK_MARKER_NAMES + self.MODE_MARKER_NAMES)
-        defined = {name for name in dir(py_maze)
-                   if name.endswith('_MARKER')}
+        defined = {attribute for module in self.modules()
+                   for attribute in dir(module)
+                   if attribute.endswith('_MARKER')}
 
         self.assertEqual(defined, named,
                          'a marker on one of these and not the other is '
