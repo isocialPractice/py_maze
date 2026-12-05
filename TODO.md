@@ -30,6 +30,41 @@ into a `## Complete` section at the bottom of this file.
   style that stops drawing what the documentation shows fails the suite
   - From: Rendering Styles and Character Sets
 
+### Code Review Override - the marker count the class states and nothing holds
+
+#### Resolve Issues
+
+- [ ] Named Fallbacks 2
+  - **Issue**: the comment on `FALLBACK_MARKER_NAMES`
+    (`test_py_maze.py:16786`) now says "A ninth field costs six edits ...
+    and all six are in this class", and defends the three counts
+    `test_the_mode_markers_leave_seven_characters_behind` pins as literals
+    on the ground that "each holds a figure a comment states in prose".
+    Two figures the same class states in prose are neither among the six
+    nor pinned by anything: the check's own name,
+    `test_the_twelve_named_markers_are_every_marker_the_module_defines`
+    (`:16891`, and the reference to it at `:16782`), and "MARKERS holds
+    eleven characters for twelve module markers" (`:16924`). The check
+    compares `defined` with `named`, a set against a set, so no count is
+    read there at all. Measured by rewriting `:16924` to "nine characters
+    for five module markers": the suite is green at 1321 tests. A
+    thirteenth marker - a fifth mode marker, which is the cheap case - is
+    a name in `MODE_MARKER_NAMES`, a character in `MARKERS` and the two
+    literals that then fail, `len(MARKERS)` at 11 and `len(MODE_MARKERS)`
+    at 4; update those and the suite is green with a check named for
+    twelve markers asserting thirteen and `:16924` still saying eleven
+    characters for twelve. So the rewritten comment understates its own
+    cost the way the "one line here" it replaced did, by a smaller margin
+  - **Goal**: Either pin the figure the class states - one literal beside
+    the three, `len(named)` at 12, named in the comment as the edit it
+    adds - or take the figure out of the three places that state it in
+    prose: the check's name, the reference to it at `:16782`, and the
+    sentence at `:16924`. Either way the enumeration has to name every
+    edit in that class a ninth field or a thirteenth marker really costs,
+    since getting that enumeration right is what the comment was rewritten
+    for
+  - From: Code Review Override - the untracked year files nothing holds to
+
 ## Fixes and Hardening
 
 Bug fixes and robustness improvements to the existing game. Completing an
