@@ -16783,17 +16783,42 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
     # defines fails by naming a marker left off, where the count this
     # list used to be read by failed as `len(fallbacks) != 7`
     #
-    # A ninth field costs six edits rather than the one line here this
-    # comment used to claim, and all six are in this class: the field
-    # in STYLE, a line here, a character in MARKERS above, and the
-    # three counts
-    # test_the_mode_markers_leave_seven_characters_behind pins as
-    # literals - `len(MazeStyle._fields)` at 8, `len(MARKERS)` at 11
-    # and `len(fallbacks)` at 7. Those three are deliberate: each
-    # holds a figure a comment states in prose, and 1.0.0a19's
-    # comments said eight characters where there were seven, which is
-    # what pinning them caught. Reading them off the lists instead
-    # would make this claim cheap and leave the prose unheld
+    # Four literals hold the figures this class states in prose, so a
+    # sentence that goes stale fails rather than merely reads wrong:
+    # `len(MazeStyle._fields)` at 8, `len(MARKERS)` at 11 and
+    # `len(fallbacks)` at 7 in
+    # test_the_mode_markers_leave_seven_characters_behind, and
+    # `len(named)` at 12 in the check above it. Reading any of them
+    # off the lists instead would make the claim cheap and leave the
+    # prose unheld, which is what 1.0.0a19 did when its comments said
+    # eight characters where there were seven
+    #
+    # A ninth field is neither the one line here this comment first
+    # claimed nor the six edits it claimed next. It is the field in
+    # STYLE, a line here and a character in MARKERS above; all four
+    # literals, every one of which moves; and the prose those four
+    # send an editor to - this class's opening comment, this comment,
+    # the comment on MODE_MARKERS, the one in
+    # test_no_shipped_style_can_tell_a_field_from_its_marker, both
+    # comments in
+    # test_every_mode_draws_its_whole_play_screen_from_the_style, the
+    # sentence inside
+    # test_the_mode_markers_leave_seven_characters_behind, and both
+    # test names carrying a figure, seven and twelve
+    #
+    # A thirteenth marker - a fifth mode marker, the cheaper case -
+    # is a line in MODE_MARKER_NAMES, a character in MARKERS, three
+    # of the literals (`len(MARKERS)`, `len(MODE_MARKERS)` and
+    # `len(named)`), and the prose in the comments on
+    # MODE_MARKER_NAMES and MODE_MARKERS, in this comment, in that
+    # same sentence and in the test name carrying twelve. Until
+    # `len(named)` was pinned the last two of those were free - the
+    # two counts were updated, the suite was green, and the class
+    # went on naming twelve markers over thirteen
+    #
+    # Neither case is given a total on purpose. A total is one more
+    # figure stated in prose and held by nothing, and this comment
+    # has already had two of them wrong
     FALLBACK_MARKER_NAMES = ('WALL_MARKER', 'OPEN_MARKER', 'PLAYER_MARKER',
                              'SOLUTION_MARKER', 'FRONTIER_MARKER',
                              'VISITED_MARKER', 'HINT_MARKER',
@@ -16913,6 +16938,22 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
                    for attribute in dir(module)
                    if attribute.endswith('_MARKER')}
 
+        # the figure this check's own name states, which nothing read
+        # until 1.0.0a23. The comparison below is a set against a set,
+        # so a thirteenth marker listed above and defined in a module
+        # passes it, and the counts a thirteenth marker does move -
+        # `len(MARKERS)` and `len(MODE_MARKERS)` - are updated and
+        # green while this name and the sentence in
+        # test_the_mode_markers_leave_seven_characters_behind go on
+        # saying twelve
+        #
+        # It is also the only reading that holds the length of the two
+        # lists at all. MODE_MARKERS is a frozenset built from
+        # MODE_MARKER_NAMES, so a fifth mode marker drawn as a
+        # character MARKERS already holds leaves `len(MARKERS)` at 11
+        # and `len(MODE_MARKERS)` at 4, and every other count in this
+        # class with it
+        self.assertEqual(len(named), 12)
         self.assertEqual(defined, named,
                          'a marker on one of these and not the other is '
                          'either unread here or no longer defined')
@@ -16925,6 +16966,11 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
         # markers, four of them a mode's, so what a style field can
         # fall back to is seven characters over eight fields,
         # FRONTIER_MARKER and HINT_MARKER both being `?`
+        #
+        # Four of those five figures are pinned below. The twelve is
+        # pinned by `len(named)` in the check above, which is where it
+        # has to be - nothing here reads the names, so this sentence
+        # stated it unheld until 1.0.0a23
         fallbacks = frozenset(getattr(py_maze, name)
                               for name in self.FALLBACK_MARKER_NAMES)
 
