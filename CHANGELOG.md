@@ -47,16 +47,17 @@ own text and its own counts; nothing a run of `py_maze` does changes here.
 ### Added
 
 - **`test_the_twelve_named_markers_are_every_marker_the_module_defines`
-  pins the figure its name states.** `len(named)` at `12` is the fourth
+  pins the figure its name states.** `len(named)` at `12` is the fifth
   literal of that class, beside `len(MazeStyle._fields)` at `8`,
-  `len(MARKERS)` at `11` and `len(fallbacks)` at `7`, and it is the only
-  one that reads the hand-written name lists rather than the characters
-  they hold. That matters twice over. A thirteenth marker drawn with a new
-  glyph moved two of the three old literals and nothing else: update them
-  and the suite was green with a check named for twelve markers asserting
+  `len(MARKERS)` at `11`, `len(MODE_MARKERS)` at `4` and
+  `len(fallbacks)` at `7`, and it is the only one that reads the
+  hand-written name lists rather than the characters they hold. That
+  matters twice over. A thirteenth marker drawn with a new glyph moved
+  two of the four old literals and nothing else: update them and the
+  suite was green with a check named for twelve markers asserting
   thirteen, which is what `1.0.0a22`'s own entry measured and left. A
-  thirteenth marker drawn with a glyph `MARKERS` already holds moved none
-  of them at all - `MODE_MARKERS` is a frozenset built from
+  thirteenth marker drawn with a glyph `MODE_MARKERS` already holds
+  moved none of them at all - `MODE_MARKERS` is a frozenset built from
   `MODE_MARKER_NAMES`, so a fifth mode marker written as `#` leaves
   `len(MARKERS)` at `11` and `len(MODE_MARKERS)` at `4`. Measured by
   defining `DOORWAY_MARKER = DOOR_MARKER` in `py_maze/rendering.py` and
