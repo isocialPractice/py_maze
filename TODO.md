@@ -30,52 +30,6 @@ into a `## Complete` section at the bottom of this file.
   style that stops drawing what the documentation shows fails the suite
   - From: Rendering Styles and Character Sets
 
-### Code Review Override - the fifth literal and the comment left out
-
-#### Resolve Issues
-
-- [ ] Named Fallbacks 3
-  - **Issue**: the rewritten comment on `FALLBACK_MARKER_NAMES`
-    (`test_py_maze.py:16786`) opens "Four literals hold the figures this
-    class states in prose" and names `len(MazeStyle._fields)` at 8,
-    `len(MARKERS)` at 11, `len(fallbacks)` at 7 and `len(named)` at 12.
-    There are five. `len(self.MODE_MARKERS)` at 4 (`:16981`) is a literal
-    of the same test, added by `1.0.0a20` in the commit that added
-    `len(MARKERS)` at 11, and it holds a figure the class states in prose
-    three times - "the four a mode lays over the maze itself" (`:16827`),
-    "those four as characters" (`:16833`) and "four of them a mode's"
-    (`:16966`). The comment's own next paragraph counts it among "the
-    literals" (`:16811`), so the comment contradicts itself two paragraphs
-    apart, and "all four literals, every one of which moves" (`:16798`) is
-    wrong in both halves: there are five, and `len(MODE_MARKERS)` is the
-    one of them a ninth field leaves where it is. Second, the comment this
-    turn added above `len(named)` (`:16941`) is named in neither
-    enumeration, and states two figures of its own - "`len(MARKERS)` at 11
-    and `len(MODE_MARKERS)` at 4" (`:16953`). A ninth field drawn with a
-    new glyph takes the 11 to 12; a thirteenth marker takes the 11 to 12
-    and the 4 to 5. Every other figure-bearing comment in the class is
-    named, so this is the one miss, and it is the comment the turn wrote
-    while rewriting the list of prose a figure sends an editor to - the
-    defect the archived item was filed for, one iteration on. Third,
-    `:16953` says "a fifth mode marker drawn as a character `MARKERS`
-    already holds leaves `len(MARKERS)` at 11 and `len(MODE_MARKERS)` at
-    4, and every other count in this class with it", which holds only for
-    the four glyphs `MODE_MARKERS` already holds. Measured by defining
-    `DOORWAY_MARKER = COLLECTIBLE_MARKER` in `py_maze/rendering.py` and
-    listing it in `MODE_MARKER_NAMES`: `len(self.MODE_MARKERS)` fails
-    `5 != 4`, so seven of the eleven glyphs in `MARKERS` break the claim
-  - **Goal**: say five where the comment says four and name
-    `len(MODE_MARKERS)` at 4 in the list at `:16786`; have `:16798` name
-    the four of the five a ninth field moves rather than "all four"; add
-    the comment at `:16941` to both enumerations, or take its two figures
-    out of prose so that there is nothing there to enumerate; and narrow
-    `:16953` to a glyph `MODE_MARKERS` already holds. The `1.0.0a23` entry
-    in `CHANGELOG.md` stated the first two counts wrong as well and was
-    corrected in place by this review, so the entry now says the fifth
-    literal of five and two of four old ones while the comment still says
-    the fourth of four and two of three
-  - From: Code Review Override - the untracked year files nothing holds to
-
 ## Fixes and Hardening
 
 Bug fixes and robustness improvements to the existing game. Completing an
@@ -3825,6 +3779,47 @@ None of these move the version.
     edit in that class a ninth field or a thirteenth marker really costs,
     since getting that enumeration right is what the comment was rewritten
     for
+  - From: Code Review Override - the untracked year files nothing holds to
+- [x] Named Fallbacks 3
+  - **Issue**: the rewritten comment on `FALLBACK_MARKER_NAMES`
+    (`test_py_maze.py:16786`) opens "Four literals hold the figures this
+    class states in prose" and names `len(MazeStyle._fields)` at 8,
+    `len(MARKERS)` at 11, `len(fallbacks)` at 7 and `len(named)` at 12.
+    There are five. `len(self.MODE_MARKERS)` at 4 (`:16981`) is a literal
+    of the same test, added by `1.0.0a20` in the commit that added
+    `len(MARKERS)` at 11, and it holds a figure the class states in prose
+    three times - "the four a mode lays over the maze itself" (`:16827`),
+    "those four as characters" (`:16833`) and "four of them a mode's"
+    (`:16966`). The comment's own next paragraph counts it among "the
+    literals" (`:16811`), so the comment contradicts itself two paragraphs
+    apart, and "all four literals, every one of which moves" (`:16798`) is
+    wrong in both halves: there are five, and `len(MODE_MARKERS)` is the
+    one of them a ninth field leaves where it is. Second, the comment this
+    turn added above `len(named)` (`:16941`) is named in neither
+    enumeration, and states two figures of its own - "`len(MARKERS)` at 11
+    and `len(MODE_MARKERS)` at 4" (`:16953`). A ninth field drawn with a
+    new glyph takes the 11 to 12; a thirteenth marker takes the 11 to 12
+    and the 4 to 5. Every other figure-bearing comment in the class is
+    named, so this is the one miss, and it is the comment the turn wrote
+    while rewriting the list of prose a figure sends an editor to - the
+    defect the archived item was filed for, one iteration on. Third,
+    `:16953` says "a fifth mode marker drawn as a character `MARKERS`
+    already holds leaves `len(MARKERS)` at 11 and `len(MODE_MARKERS)` at
+    4, and every other count in this class with it", which holds only for
+    the four glyphs `MODE_MARKERS` already holds. Measured by defining
+    `DOORWAY_MARKER = COLLECTIBLE_MARKER` in `py_maze/rendering.py` and
+    listing it in `MODE_MARKER_NAMES`: `len(self.MODE_MARKERS)` fails
+    `5 != 4`, so seven of the eleven glyphs in `MARKERS` break the claim
+  - **Goal**: say five where the comment says four and name
+    `len(MODE_MARKERS)` at 4 in the list at `:16786`; have `:16798` name
+    the four of the five a ninth field moves rather than "all four"; add
+    the comment at `:16941` to both enumerations, or take its two figures
+    out of prose so that there is nothing there to enumerate; and narrow
+    `:16953` to a glyph `MODE_MARKERS` already holds. The `1.0.0a23` entry
+    in `CHANGELOG.md` stated the first two counts wrong as well and was
+    corrected in place by this review, so the entry now says the fifth
+    literal of five and two of four old ones while the comment still says
+    the fourth of four and two of three
   - From: Code Review Override - the untracked year files nothing holds to
 
 </details>

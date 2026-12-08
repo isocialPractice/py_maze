@@ -16783,10 +16783,10 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
     # defines fails by naming a marker left off, where the count this
     # list used to be read by failed as `len(fallbacks) != 7`
     #
-    # Four literals hold the figures this class states in prose, so a
+    # Five literals hold the figures this class states in prose, so a
     # sentence that goes stale fails rather than merely reads wrong:
-    # `len(MazeStyle._fields)` at 8, `len(MARKERS)` at 11 and
-    # `len(fallbacks)` at 7 in
+    # `len(MazeStyle._fields)` at 8, `len(MARKERS)` at 11,
+    # `len(MODE_MARKERS)` at 4 and `len(fallbacks)` at 7 in
     # test_the_mode_markers_leave_seven_characters_behind, and
     # `len(named)` at 12 in the check above it. Reading any of them
     # off the lists instead would make the claim cheap and leave the
@@ -16795,26 +16795,33 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
     #
     # A ninth field is neither the one line here this comment first
     # claimed nor the six edits it claimed next. It is the field in
-    # STYLE, a line here and a character in MARKERS above; all four
-    # literals, every one of which moves; and the prose those four
-    # send an editor to - this class's opening comment, this comment,
-    # the comment on MODE_MARKERS, the one in
+    # STYLE, a line here and a character in MARKERS above; four of
+    # the five literals - `len(MazeStyle._fields)`, `len(MARKERS)`,
+    # `len(fallbacks)` and `len(named)`, `len(MODE_MARKERS)` being
+    # the one a style field leaves where it is, since MODE_MARKERS is
+    # built from MODE_MARKER_NAMES and a style field is not a name on
+    # that list; and the prose those four send an editor to - this
+    # class's opening comment, this comment, the comment on
+    # MODE_MARKERS, the one in
     # test_no_shipped_style_can_tell_a_field_from_its_marker, both
     # comments in
     # test_every_mode_draws_its_whole_play_screen_from_the_style, the
-    # sentence inside
+    # comment above `len(named)` in
+    # test_the_twelve_named_markers_are_every_marker_the_module_
+    # defines, the sentence inside
     # test_the_mode_markers_leave_seven_characters_behind, and both
     # test names carrying a figure, seven and twelve
     #
     # A thirteenth marker - a fifth mode marker, the cheaper case -
     # is a line in MODE_MARKER_NAMES, a character in MARKERS, three
-    # of the literals (`len(MARKERS)`, `len(MODE_MARKERS)` and
+    # of the five literals (`len(MARKERS)`, `len(MODE_MARKERS)` and
     # `len(named)`), and the prose in the comments on
-    # MODE_MARKER_NAMES and MODE_MARKERS, in this comment, in that
-    # same sentence and in the test name carrying twelve. Until
-    # `len(named)` was pinned the last two of those were free - the
-    # two counts were updated, the suite was green, and the class
-    # went on naming twelve markers over thirteen
+    # MODE_MARKER_NAMES and MODE_MARKERS, in this comment, in the
+    # comment above `len(named)` itself, in that same sentence and in
+    # the test name carrying twelve. Until `len(named)` was pinned
+    # the last two of those were free - the two counts were updated,
+    # the suite was green, and the class went on naming twelve
+    # markers over thirteen
     #
     # Neither case is given a total on purpose. A total is one more
     # figure stated in prose and held by nothing, and this comment
@@ -16949,10 +16956,14 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
         #
         # It is also the only reading that holds the length of the two
         # lists at all. MODE_MARKERS is a frozenset built from
-        # MODE_MARKER_NAMES, so a fifth mode marker drawn as a
-        # character MARKERS already holds leaves `len(MARKERS)` at 11
-        # and `len(MODE_MARKERS)` at 4, and every other count in this
-        # class with it
+        # MODE_MARKER_NAMES, so a fifth mode marker drawn as one of
+        # the four glyphs MODE_MARKERS already holds leaves
+        # `len(MARKERS)` at 11 and `len(MODE_MARKERS)` at 4, and
+        # every other count in this class with it. The other seven
+        # characters of MARKERS are not that case: drawn as one of
+        # them a fifth mode marker takes `len(MODE_MARKERS)` to 5 and
+        # fails there as well, so it is four of the eleven glyphs
+        # this reading is the only check against
         self.assertEqual(len(named), 12)
         self.assertEqual(defined, named,
                          'a marker on one of these and not the other is '
