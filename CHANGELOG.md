@@ -45,7 +45,7 @@ rather than in a document on disk.
   `12`. There are five. `len(self.MODE_MARKERS)` at `4` is a literal of
   the same test, and the thirteenth-marker paragraph two paragraphs below
   already counted it among "the literals", so the comment contradicted
-  itself across one blank line. It now says five and names it. And "all
+  itself inside one comment block. It now says five and names it. And "all
   four literals, every one of which moves" was wrong in both halves: it
   now names the four of the five a ninth style field moves -
   `len(MazeStyle._fields)`, `len(MARKERS)`, `len(fallbacks)` and
