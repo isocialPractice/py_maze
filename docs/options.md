@@ -203,7 +203,33 @@ about the maze, the solver or the keys, only what the picture is made of:
 | `block` | the full block | Solid walls, for a font the asterisk reads poorly in |
 
 `ascii` is the default, so a run naming no style draws exactly what py_maze
-drew before the option existed.
+drew before the option existed, and naming it draws the same picture again:
+
+```bash
+python -m py_maze -d easy --seed 2024 -q --style ascii
+```
+
+**Output:**
+
+```
+start
+* ***********
+* *     *   *
+* *** * *** *
+*   * *     *
+*** * *******
+*   *       *
+* *** ***** *
+*   * *   * *
+*** * * *** *
+*   *   *   *
+* ******* * *
+*         * *
+*********** *
+end
+```
+
+The same maze, drawn with the light box-drawing characters:
 
 ```bash
 python -m py_maze -d easy --seed 2024 -q --style box
@@ -263,10 +289,23 @@ start
 end
 ```
 
-The markers drawn over the maze are the same in every style: the player is
-an `o`, the solution a `.`, a pickup a `$`, and a mode's own markers are the
-mode's. They are read against whatever the wall turns out to be, and each
-of them already draws wherever these walls do.
+A style carries every marker a picture is made of, a mode's own included,
+so whatever is laid over the maze is drawn in the style the run is drawing
+in. Almost all of it is the same in all three: the player is an `o`, the
+solution a `.`, a pickup a `$`, the chaser an `X`, a quest's box a `&` and
+its guide an `@`, because each of those is read against the corridor it
+stands on and a corridor is a space in every style.
+
+**A shut door is the one marker read against the wall**, and it is the one
+that moves. Quest mode's `#` was picked to out-weigh the `*` it stands
+against, nothing on a terminal out-weighs the full block, and a cell that
+reads lighter than a wall reads as more passable than one - which is the
+opposite of what a shut door means. So `block` draws the door with the dark
+shade `▓` instead: it fills its cell where a corridor is empty, so it reads
+as a piece of the wall rather than as a gap in one, and it still reads apart
+from the wall, so a player can see which cell the door is. `box` keeps the
+`#`, its light cross being lighter than the asterisk that glyph already
+out-weighs.
 
 Two things about a style are easy to miss, because neither of them says
 anything at the terminal.
@@ -368,7 +407,9 @@ py_maze: --chase-point: 'a34' is not a number, carrying on without it
 The way on is shut by a door, drawn `#`, and what opens it is in a box,
 drawn `&`, hidden in the part of the maze the player can already reach.
 A guide, drawn `@`, waits just inside the entrance and says what the next
-errand is when `n` is pressed.
+errand is when `n` is pressed. Those are the glyphs of the default style;
+`--style block` draws the door with the dark shade instead, for the reason
+[Drawing Styles](#drawing-styles) gives.
 
 `--quest-stages` is how many door-and-box pairs the chain runs to, from `1`
 to `9`:

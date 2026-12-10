@@ -447,7 +447,9 @@ def build_parser():
                              "opened by the item in a box (%s) hidden in the "
                              "part of the maze that is reachable before it, "
                              "and a door (%s) that has been opened stays "
-                             "open. Quest mode only"
+                             "open. Those are the default style's glyphs: a "
+                             "style whose wall the door has to read heavier "
+                             "than draws its own. Quest mode only"
                              % (MIN_QUEST_STAGES, MAX_QUEST_STAGES,
                                 DEFAULT_QUEST_STAGES, BOX_MARKER,
                                 DOOR_MARKER))
@@ -900,7 +902,8 @@ def main():
     if args.save:
         try:
             write_save(args.save, maze_grid, collectibles, seed, solution,
-                       args.format, stats=measured, quest=content)
+                       args.format, stats=measured, quest=content,
+                       style=style)
         except OSError as error:
             fail(error, EXIT_FILE_ERROR)
 
@@ -912,7 +915,7 @@ def main():
 
         if args.format == JSON_FORMAT:
             print(save_json(maze_grid, collectibles, seed, solution,
-                            measured, content))
+                            measured, content, style))
         else:
             # the collectibles are drawn over the solution, so a solved
             # maze still shows what there is to pick up along the way,
@@ -920,7 +923,7 @@ def main():
             # through a door whether or not it is open yet
             drawn = collectible_overlay(collectibles, style)
             if content is not None:
-                drawn += quest_overlay(*content.drawn())
+                drawn += quest_overlay(*content.drawn(), style=style)
 
             print_maze(maze_grid, drawn + solution_overlay(solution, style),
                        style=style)

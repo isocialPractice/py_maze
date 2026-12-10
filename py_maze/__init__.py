@@ -99,13 +99,14 @@ from .rendering import (ANSI_CLEAR, ANSI_CLEAR_LINE, ANSI_HOME, ANSI_ROW,
                         frame_wraps, line_fills_row, maze_lines, named_style,
                         print_maze,
                         quest_overlay, solution_overlay, stats_lines,
-                        status_line, summary_lines, terminal_size,
-                        wipe_rows, wrap_on_spaces)
+                        status_line, style_name, summary_lines,
+                        terminal_size, wipe_rows, wrap_on_spaces)
 from .saves import (DEFAULT_FORMAT, FORMATS, JSON_FORMAT, JSON_FORMAT_KEY,
                     JSON_QUEST_KEY, SAVE_CHARS, SAVE_FORMAT, SAVE_HEADER,
                     STDIN_NAME, STDIO_PATH, TEXT_FORMAT, SaveFileError,
                     SavedMaze, parse_json_save, parse_save, picture_chars,
-                    read_save, save_json, save_lines, write_save)
+                    read_save, save_json, save_lines, style_document,
+                    write_save)
 from .solving import (UNSEARCHED, maze_progress, search_frames,
                       solution_runs, solve_maze)
 from .version import __version__
@@ -209,6 +210,7 @@ __all__ = [
     'solution_overlay',
     'stats_lines',
     'status_line',
+    'style_name',
     'summary_lines',
     'terminal_size',
     'wipe_rows',
@@ -233,6 +235,7 @@ __all__ = [
     'read_save',
     'save_json',
     'save_lines',
+    'style_document',
     'write_save',
     # keys
     'INTERRUPT_KEY',

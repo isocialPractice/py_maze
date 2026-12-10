@@ -20,8 +20,11 @@ An option belonging to a mode is ignored by every other one, so passing
 
 ## What Each Mode Draws
 
-Every mode draws the same maze with the same `*` walls and the same `o`
-player. What a mode adds is its own markers, and no two modes share one:
+Every mode draws the same maze with the same `o` player. What a mode adds
+is its own markers, and no two modes share one. The characters below are the
+`ascii` style's, which is what a run draws with unless `--style` says
+otherwise, and [drawing styles](options.html#drawing-styles) says which of
+them another style re-picks:
 
 | Marker | Mode | What it is |
 | --- | --- | --- |
@@ -42,8 +45,16 @@ is the lighter mark of the two: four thin arms through the middle of its
 cell against the `*`'s heavier six, so a cell holding one *looked* more
 passable than the wall it stood in, which is the opposite of what it
 means. `#` reads heavier than `*` instead, which is the way round that
-matches it. The convention is still the one this table states: a `#` is
-shut, and the way through it is the item.
+matches it.
+
+That argument is made against the asterisk, so it belongs to the `ascii`
+style rather than to every style. `--style block` draws its wall with the
+full block, which nothing out-weighs, so that style draws the door with the
+dark shade `▓`: a filled cell where a corridor is empty, which reads as a
+piece of the wall rather than as a gap in one. `--style box` keeps the `#`,
+its wall being lighter than the asterisk. Whichever glyph is drawn, the
+convention is the one this table states: the door is shut, and the way
+through it is the item.
 
 None of the three quest markers is a character a maze is ever saved as. A
 picture can draw a door and cannot say which item opens it, so a picture

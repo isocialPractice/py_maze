@@ -30,11 +30,104 @@ written beside a working copy the roll has run in rather than into the
 repository: in a clone the entries they count are in this file's history
 rather than in a document on disk.
 
-> 33 earlier entries in `CHANGELOG-2026.md`, newest first.
+> 34 earlier entries in `CHANGELOG-2026.md`, newest first.
 
 > 1 earlier entry in `CHANGELOG-2025.md`, newest first.
 
-## [Unreleased]
+## [1.0.0a24] - 2026-12-10
+
+A style now carries every character a picture is made of, a mode's own four
+included, and the one glyph a new wall broke is re-picked for it: a
+`--style block --mode quest` run drew its shut doors with a `#`, which
+reads lighter than the full block it is set against and so said the
+opposite of what a shut door means. The JSON document says which style the
+run drew in, the library page tables the styles at last, and the pictures
+the options page shows for each one are run as written. The three entries
+under **Fixed** are the comment work that had been waiting under
+`## [Unreleased]`, which this version drains.
+
+### Added
+
+- **A style carries a mode's own markers, and `--style block` draws a
+  door of its own.** The chaser, the door, the box and the guide were
+  module constants no style reached, so a `--mode quest --style block`
+  run drew every shut door with `#` - a glyph picked to out-weigh the
+  `*` wall, which nothing does beside a full block, so the door arrived
+  lighter than the wall it is set against and a cell that reads lighter
+  than a wall reads as more passable than one. `MazeStyle` holds twelve
+  fields instead of eight, `ASCII_STYLE` names those four module
+  constants so the arguments their glyphs won are made once rather than
+  per style, and `BLOCK_STYLE` re-picks the door alone as the dark
+  shade: a filled cell where a corridor is empty, so it reads as a piece
+  of the wall rather than as a gap in one, and still reads apart from the
+  wall so a player can see which cell the door is. It sits in the same
+  code pages as that wall - cp437 and cp850 carry both, cp1252 neither -
+  so `drawable_style` still carries or refuses the whole style together.
+  `box` re-picks nothing: its light cross is lighter than the asterisk,
+  so `#` out-weighs that wall as well. `quest_overlay` takes a `style`
+  the way the other two overlay builders do, and a game draws its chaser
+  from `style.chaser`. The `--quest-stages` help text says its two glyphs
+  are the default style's, a parser being built before any style is
+  settled, and the quest paragraph of `docs/options.md` says the same of
+  the three it names
+- **The JSON document says which style the run drew in.** A `style` key
+  holding the name `--style` answers to - `null` for a style a library
+  caller built itself, which has none to give - and one key for every
+  field of `MazeStyle`, holding the single character that field draws.
+  The field names are read off the object with `_asdict`, so a style that
+  grows a field carries it here the same run. It is the one key a
+  document always writes: a maze is drawn in some style or other whatever
+  a run was asked for, so there is no absent-key question for it to
+  answer as there is for `stats` and `quest`. What it records is what was
+  drawn rather than what was asked for, the fallback to `ascii` having
+  already happened by the time a document is written. `save_json` and
+  `write_save` take the style, `style_document` lays it out, and a text
+  save is unchanged - a picture is written with the characters the format
+  fixes whatever the run drew in
+- **`style_name` names a style already in hand.** The other direction
+  from `named_style`: the key of `STYLES` a style answers to, and `None`
+  for one built outside the registry. The document's `name` is read
+  through it, so a fallen-back run names the style it drew rather than
+  the one it was given
+- **`docs/library.md` tables the drawing styles.** A **Drawing styles**
+  block naming `MazeStyle`, `STYLES`, `STYLE_NOTES`, `DEFAULT_STYLE`,
+  `named_style`, `drawable_style` and `style_name`, the three shipped
+  styles with the wall and the door each draws, and a `>>>` example the
+  page's own suite runs. The `style` argument is written into the row of
+  every drawing and overlay call that takes one, and `style_document`
+  into the save-file table. Every one of those names has been exported
+  since `--style` shipped - `py_maze` re-exports each module's `__all__`
+  - so the page was the whole of what was owed
+- **`TestCarvingSectionExamples` runs the picture every style
+  documents.** The `box` and `block` pictures on the options page were
+  shown and compared against nothing, and `ascii` had no picture of its
+  own, so the page shows all three and the loop runs all three.
+  `test_every_style_there_is_has_a_picture_among_them` holds the
+  examples against `STYLES`, so a fourth style shipped without a picture
+  fails rather than going quietly undrawn
+
+### Changed
+
+- **The suite reads one list of marker names where it read two.**
+  `MODE_MARKER_NAMES` and `MODE_MARKERS` existed to take a mode's four
+  markers out of a play screen before the screen was read against the
+  style it was drawn in. The four are fields of a style now, so nothing
+  is subtracted and `FALLBACK_MARKER_NAMES` holds all twelve, one to a
+  field. `test_the_mode_markers_leave_seven_characters_behind` is
+  `test_the_twelve_fields_fall_back_to_eleven_characters`, and the
+  class states four literals rather than five - 12, 11, 11 and 12 -
+  `len(MODE_MARKERS)` having gone with the set it counted.
+  `test_a_mode_draws_its_own_four_markers_from_the_style` is what
+  replaces the subtraction: it finds each of the four on the cell the
+  mode put it on, where the subset check on its own passed for a screen
+  drawing all four from the module constants
+- **Three pages say which marker a style re-picks.** The options page,
+  the modes page and the cheat sheet each said that everything laid over
+  the maze is drawn the same way in every style, which was true of the
+  eight fields a style had and is not true of the door. All three now
+  say which marker moves and why, the options page at length beside the
+  pictures, and `test_the_section_says_which_marker_a_style_re_picks`
+  holds that page to the glyph rather than to prose about it
 
 ### Fixed
 
@@ -1993,66 +2086,3 @@ headed `## [1.0.0 under semver]` and the check reads the newest dated entry.
   and lets `document()` build the path, and nothing has read the constant
   since. It sat in the block of root-file paths looking current, which is
   where a later run reaching for the suite's own path would have found it.
-
-## [1.0.0a1] - 2026-10-09
-
-The version re-expressed, and nothing else. `__version__` read `3.0.4`, a
-number that says three major releases of a published package, while py_maze
-has never been published to any registry and nothing anywhere depends on it.
-It now reads `1.0.0a1`: the first pre-release of the `1.0.0` this is being
-built towards.
-
-**The number is smaller than yesterday's on purpose.** `1.0.0a1` sorts below
-`3.0.4` and below every tag in the repository, which is what a reader should
-expect of a version that has stopped claiming to be released. Nothing was
-released, nothing was withdrawn, and no behaviour changed: the same code that
-answered to `3.0.4` answers to `1.0.0a1`. The three tags the repository
-carries - `v3.0.2`, `v3.0.3` and `v3.0.4` - are untouched, and the entries
-they belong to still say what they said.
-
-**The old numbers do not travel into the new scheme**, because PEP 440 has
-nowhere to put them. A pre-release segment holds exactly one number, so
-`1.0.0-alpha.3.0.4` is not a version Python accepts - it is rejected rather
-than normalized. `3.0.4` is recorded here as the version the project is coming
-from and nowhere else.
-
-### Changed
-
-- `__version__` in `py_maze/version.py` is now `1.0.0a1`. `pyproject.toml`
-  reads that attribute through `version = { attr = "py_maze.__version__" }`,
-  so the manifest needed no edit - the one string is still the one place a
-  version lives. The normalized spelling is the one written: `1.0.0a1`, not
-  `1.0.0-alpha.1`, which is the same version to the tooling and a different
-  string to a reader.
-- The module docstring in `py_maze/version.py` says what the counter is and
-  what it cannot hold: one number after the marker, so the size of a change
-  has no room in the version and is carried by the changelog entry instead,
-  and the `1.0.0` core does not move until the project releases.
-- **`CHANGELOG.md`, `CONTRIBUTING.md` and `docs/development.md` describe the
-  scheme the version is actually in.** All three said Semantic Versioning,
-  and `CONTRIBUTING.md` told a contributor to weigh a change as a patch, a
-  minor or a major - advice that cannot be followed under a single counter,
-  because there is no number for it to move. Each now names PEP 440, says the
-  counter advances by one for any version-relevant change whatever its size,
-  and says the size goes in the changelog entry. The size itself is still
-  judged the same way; only where it is written down has changed.
-- `TestVersion.test_version_is_a_release_number` is now
-  `test_the_version_is_an_unreleased_pre_release`, and it holds the whole
-  shape rather than the first three numbers of it. The old assertion was
-  `^\d+\.\d+\.\d+` with nothing anchoring the end, so it passed for `1.0.0a1`
-  unchanged - and would have passed just as happily for a bare `1.0.0`, which
-  is the one thing the version must not say while nothing is published.
-- `TestVersion.test_the_manifest_reads_the_module_version` reads
-  `pyproject.toml` through `MANIFEST_PATH` rather than opening the name
-  relatively, so the suite no longer depends on the working directory it
-  is run from. Run from anywhere but the repository root, that one test
-  raised `FileNotFoundError` while the three beside it passed.
-
-### Added
-
-- `test_the_documents_name_the_scheme_the_version_is_in`, reading
-  `CHANGELOG.md`, `CONTRIBUTING.md` and `docs/development.md` and holding each
-  to naming PEP 440. The prose and the version string are the pair that has to
-  agree here, and the drift this guards is the easy one: a later run reaching
-  for "patch" or "minor" out of habit, writing it into the guide, and leaving a
-  contributor instructions the version cannot carry out.

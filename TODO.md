@@ -7,27 +7,34 @@ into a `## Complete` section at the bottom of this file.
 
 ## Current
 
-- [ ] Draw a mode's own markers in the style the run is drawing in. The
-  chaser, the door, the box and the guide are module constants a style does
-  not reach, and the door's glyph was picked to read heavier than the `*`
-  wall beside it - which it does not do beside a full block, so a
-  `--style block --mode quest` run draws a shut door reading lighter than
-  the wall it is set into and saying the opposite of what it means. Give a
-  style the four markers it is missing, or a mode a way to say what it
-  draws in each style, without re-making the argument the ASCII glyphs
-  already settled
+- [ ] Make `--wall-char` and `--open-char` apply to writing as well as
+  reading, so a maze can be drawn with the characters it will be read back
+  with, and say plainly in the documentation what that costs: a picture
+  drawn with anything but the format's own characters is no longer a save
+  file
   - From: Rendering Styles and Character Sets
-- [ ] Report the style in the JSON document, so a program that reads a
-  document knows how the picture beside it was drawn
+- [ ] Refuse a style whose characters a save file could not be read back
+  from, rather than writing a file `parse_save` will turn down
   - From: Rendering Styles and Character Sets
-- [ ] Add a table of the style names to `docs/library.md`, since a caller
-  drawing a maze with `maze_lines` picks a style the same way the command
-  line does. The public surface half of this item shipped with `--style`
-  itself: `py_maze` re-exports every module's `__all__`, so the names were
-  exported the moment they existed and the page is what is still owed
-  - From: Rendering Styles and Character Sets
-- [ ] Extend `TestCarvingSectionExamples` to run each documented style, so a
-  style that stops drawing what the documentation shows fails the suite
+- [ ] Pin what the legacy stdio writer's code page actually is, on the
+  `windows-latest` runner the matrix already has.
+  `test_the_section_says_which_code_page_the_legacy_writer_reads` checks
+  that the Drawing Styles paragraph *says* `PYTHONLEGACYWINDOWSSTDIO` and
+  `ANSI code page`, which pins the clause's wording and not its truth: the
+  sentence has now been corrected twice for naming the wrong half of the
+  fallback, and the behaviour it reports is pinned nowhere, so a third
+  misreading would pass the suite exactly as the first two did. A test on
+  the Windows runner could assert the pair directly - put the console's
+  output code page somewhere `GetACP()` is not, run a child with
+  `PYTHONLEGACYWINDOWSSTDIO=1`, and assert its `sys.stdout.encoding` names
+  `cp<GetACP()>` rather than `cp<GetConsoleOutputCP()>`, with a child run
+  without the variable reporting `utf-8` on that same console as the
+  control that keeps a test which refused everything from passing. Measured
+  11-24-26 on conhost at `chcp` 437, 1252 and 65001: `cp1252` on all three
+  with the variable set and `utf-8` on all three without it, so the
+  assertion holds on every code page the two differ on. Skip where
+  `sys.platform` is not `win32` and where no console is attached, leaving
+  the other eleven matrix combinations untouched
   - From: Rendering Styles and Character Sets
 
 ## Fixes and Hardening
@@ -392,59 +399,16 @@ No items are currently queued in this section.
 ## Rendering Styles and Character Sets
 
 What a maze is drawn with, as opposed to when the screen is redrawn.
-`--style` picks between three styles built out of one `MazeStyle` object
-now, and what is left here is the rest of that work: the markers a style
-does not yet reach, the characters a maze is written and read back with,
-what a document says about how the picture beside it was drawn, and the
-tables and checks that keep a style honest.
+`--style` picks between three styles built out of one `MazeStyle` object,
+which now carries every marker a picture is made of - a mode's own four
+included - and says in a JSON document which of them a run drew with. What
+was left of that work was queued into `## Current` on 12-10-26, so the
+section stands empty until one of those items comes back: the characters a
+maze is written and read back with, and the claim about a console's code
+page that the suite pins by its wording rather than by its truth.
 New options with the current output unchanged, so completing an item here
 advances the version counter by one and the changelog entry says the change
 added an option.
-
-- [ ] Draw a mode's own markers in the style the run is drawing in. The
-  chaser, the door, the box and the guide are module constants a style does
-  not reach, and the door's glyph was picked to read heavier than the `*`
-  wall beside it - which it does not do beside a full block, so a
-  `--style block --mode quest` run draws a shut door reading lighter than
-  the wall it is set into and saying the opposite of what it means. Give a
-  style the four markers it is missing, or a mode a way to say what it
-  draws in each style, without re-making the argument the ASCII glyphs
-  already settled
-- [ ] Make `--wall-char` and `--open-char` apply to writing as well as
-  reading, so a maze can be drawn with the characters it will be read back
-  with, and say plainly in the documentation what that costs: a picture
-  drawn with anything but the format's own characters is no longer a save
-  file
-- [ ] Refuse a style whose characters a save file could not be read back
-  from, rather than writing a file `parse_save` will turn down
-- [ ] Report the style in the JSON document, so a program that reads a
-  document knows how the picture beside it was drawn
-- [ ] Add a table of the style names to `docs/library.md`, since a caller
-  drawing a maze with `maze_lines` picks a style the same way the command
-  line does. The public surface half of this item shipped with `--style`
-  itself: `py_maze` re-exports every module's `__all__`, so the names were
-  exported the moment they existed and the page is what is still owed
-- [ ] Extend `TestCarvingSectionExamples` to run each documented style, so a
-  style that stops drawing what the documentation shows fails the suite
-- [ ] Pin what the legacy stdio writer's code page actually is, on the
-  `windows-latest` runner the matrix already has.
-  `test_the_section_says_which_code_page_the_legacy_writer_reads` checks
-  that the Drawing Styles paragraph *says* `PYTHONLEGACYWINDOWSSTDIO` and
-  `ANSI code page`, which pins the clause's wording and not its truth: the
-  sentence has now been corrected twice for naming the wrong half of the
-  fallback, and the behaviour it reports is pinned nowhere, so a third
-  misreading would pass the suite exactly as the first two did. A test on
-  the Windows runner could assert the pair directly - put the console's
-  output code page somewhere `GetACP()` is not, run a child with
-  `PYTHONLEGACYWINDOWSSTDIO=1`, and assert its `sys.stdout.encoding` names
-  `cp<GetACP()>` rather than `cp<GetConsoleOutputCP()>`, with a child run
-  without the variable reporting `utf-8` on that same console as the
-  control that keeps a test which refused everything from passing. Measured
-  11-24-26 on conhost at `chcp` 437, 1252 and 65001: `cp1252` on all three
-  with the variable set and `utf-8` on all three without it, so the
-  assertion holds on every code page the two differ on. Skip where
-  `sys.platform` is not `win32` and where no console is attached, leaving
-  the other eleven matrix combinations untouched
 
 ## The Documentation Site
 
@@ -3821,5 +3785,27 @@ None of these move the version.
     literal of five and two of four old ones while the comment still says
     the fourth of four and two of three
   - From: Code Review Override - the untracked year files nothing holds to
+- [x] Draw a mode's own markers in the style the run is drawing in. The
+  chaser, the door, the box and the guide are module constants a style does
+  not reach, and the door's glyph was picked to read heavier than the `*`
+  wall beside it - which it does not do beside a full block, so a
+  `--style block --mode quest` run draws a shut door reading lighter than
+  the wall it is set into and saying the opposite of what it means. Give a
+  style the four markers it is missing, or a mode a way to say what it
+  draws in each style, without re-making the argument the ASCII glyphs
+  already settled
+  - From: Rendering Styles and Character Sets
+- [x] Report the style in the JSON document, so a program that reads a
+  document knows how the picture beside it was drawn
+  - From: Rendering Styles and Character Sets
+- [x] Add a table of the style names to `docs/library.md`, since a caller
+  drawing a maze with `maze_lines` picks a style the same way the command
+  line does. The public surface half of this item shipped with `--style`
+  itself: `py_maze` re-exports every module's `__all__`, so the names were
+  exported the moment they existed and the page is what is still owed
+  - From: Rendering Styles and Character Sets
+- [x] Extend `TestCarvingSectionExamples` to run each documented style, so a
+  style that stops drawing what the documentation shows fails the suite
+  - From: Rendering Styles and Character Sets
 
 </details>

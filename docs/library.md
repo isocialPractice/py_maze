@@ -373,11 +373,11 @@ yield in reading order, left to right and then down the rows.
 
 | Name | What it does |
 | --- | --- |
-| `maze_lines(grid, overlays)` | The maze as one string per row |
-| `print_maze(grid, overlays, stream)` | The same, written between the `start` and `end` markers |
-| `solution_overlay(path)` | The overlay that draws a solution over a maze |
-| `collectible_overlay(collectibles)` | The overlay that draws pickups over a maze |
-| `quest_overlay(doors, boxes, guide)` | The overlays that draw a quest's shut doors, its boxes and its guide |
+| `maze_lines(grid, overlays, style)` | The maze as one string per row |
+| `print_maze(grid, overlays, stream, style)` | The same, written between the `start` and `end` markers |
+| `solution_overlay(path, style)` | The overlay that draws a solution over a maze |
+| `collectible_overlay(collectibles, style)` | The overlay that draws pickups over a maze |
+| `quest_overlay(doors, boxes, guide, style)` | The overlays that draw a quest's shut doors, its boxes and its guide |
 | `animate_search(grid, start, end, ...)` | Step the search across a terminal, frame by frame |
 | `status_line(...)`, `summary_lines(...)` | The tallies shown during play and at the end |
 | `stats_lines(stats)` | What `--stats` prints under a maze, in the status line's style |
@@ -402,7 +402,62 @@ holding a cell decides what is drawn there. The markers themselves are named
 constants, so a caller need not repeat the characters: `WALL_MARKER`,
 `OPEN_MARKER`, `PLAYER_MARKER`, `SOLUTION_MARKER`, `VISITED_MARKER`,
 `FRONTIER_MARKER`, `HINT_MARKER`, `COLLECTIBLE_MARKER`, `CHASER_MARKER`,
-`DOOR_MARKER`, `BOX_MARKER` and `GUIDE_MARKER`.
+`DOOR_MARKER`, `BOX_MARKER` and `GUIDE_MARKER`. Those twelve are the `ascii`
+style's answers and one field of `MazeStyle` apiece, so a caller drawing in
+another style takes them from the style instead of from the constants.
+
+**Drawing styles** (`py_maze.rendering`)
+
+A maze is drawn one character to a cell, and a **style** is the characters
+one drawing is made of: a `MazeStyle` whose fields are the markers above,
+every one of them a single character. `maze_lines` takes one, and so does
+everything that calls it, so a caller picks a style the same way the command
+line does.
+
+| Name | What it does |
+| --- | --- |
+| `MazeStyle(wall, open_cell, player, ...)` | The characters one drawing of a maze is made of, a field to a marker |
+| `STYLES` | The name each style answers to, mapped to the style it names |
+| `STYLE_NOTES` | What each one looks like, in the line `--style` prints for it |
+| `DEFAULT_STYLE` | The name a run draws with unasked, `ascii` |
+| `named_style(name)` | The style of that name, raising `ValueError` where no style answers to it |
+| `drawable_style(name, stream)` | The same, falling back to `ASCII_STYLE` where the destination cannot draw it |
+| `style_name(style)` | The name a style answers to, or `None` for one a caller built |
+
+The three py_maze ships are the three `--style` offers, and a name is
+looked up in `STYLES` either way:
+
+| Style | Answers to | Wall | Door | Draws |
+| --- | --- | --- | --- | --- |
+| `ASCII_STYLE` | `ascii` | `*` | `#` | Asterisk walls, as py_maze has always drawn one |
+| `BOX_DRAWING_STYLE` | `box` | the light cross | `#` | Box-drawing walls, which join up into a lattice |
+| `BLOCK_STYLE` | `block` | the full block | the dark shade | Solid walls, for a font the asterisk reads poorly in |
+
+Each is the default style with the fields its own wall breaks re-picked and
+the rest inherited, so an argument a glyph had to win is made once. The door
+is the only field other than the wall that any of them moves: a shut door
+has to read heavier than the wall it is set against, which `#` does beside
+an asterisk or a light cross and cannot do beside a full block.
+
+```python
+>>> import py_maze
+>>> py_maze.named_style('block') is py_maze.BLOCK_STYLE
+True
+>>> py_maze.style_name(py_maze.BLOCK_STYLE)
+'block'
+>>> py_maze.BLOCK_STYLE.door == py_maze.DOOR_MARKER
+False
+>>> py_maze.BLOCK_STYLE.player == py_maze.PLAYER_MARKER
+True
+>>> py_maze.style_name(py_maze.ASCII_STYLE._replace(wall='#')) is None
+True
+```
+
+`drawable_style` is what a run calls rather than `named_style`: a style
+outside ASCII is a request rather than a setting, since the destination has
+to be able to draw it, and the whole style falls back or none of it does. A
+picture half in one style and half in another is a worse answer than either
+on its own.
 
 The two labels around the maze are not overlays. `start` and `end` name the
 ends of the maze, and `fit_frame` draws a window onto the maze whenever the
@@ -415,10 +470,11 @@ with the rows past it instead: `cut_marker('end', 3, CUT_BELOW)` reads
 
 | Name | What it does |
 | --- | --- |
-| `write_save(path, grid, collectibles, seed, solution, form, stream, stats, quest)` | Write a maze to a file, in either form |
+| `write_save(path, grid, collectibles, seed, solution, form, stream, stats, quest, style)` | Write a maze to a file, in either form |
 | `read_save(path, chars, stream)` | Read one back as `(grid, collectibles, seed)` |
 | `save_lines(grid, collectibles, seed)` | The file's lines, without writing them |
-| `save_json(grid, collectibles, seed, solution, stats, quest)` | The document it would write under `form='json'` |
+| `save_json(grid, collectibles, seed, solution, stats, quest, style)` | The document it would write under `form='json'` |
+| `style_document(style)` | A style as the keys a document carries it under, for the `style` key |
 | `SavedMaze(grid, collectibles, seed, quest)` | What a reader hands back: that triple, with a document's quest beside it |
 | `parse_save(text, source, chars)` | The same read, from text already in hand |
 | `parse_json_save(text, source)` | The same again for a document, which `parse_save` calls for one |

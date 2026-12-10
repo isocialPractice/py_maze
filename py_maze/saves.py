@@ -10,9 +10,9 @@ thing: the maze.
 A maze can also be written as a JSON document, which says outright what a
 picture leaves to be worked out: where the entrance and the exit are, which
 cells hold a collectible, the solution when one was asked for, what the
-maze measures when that was asked for too, and the doors and boxes of a
-quest when the maze holds one. The two are the values :data:`FORMATS`
-offers, and the reader takes either.
+maze measures when that was asked for too, the style the run drew in, and
+the doors and boxes of a quest when the maze holds one. The two are the
+values :data:`FORMATS` offers, and the reader takes either.
 
 A quest is the one thing only the document carries. A picture can draw a
 door, and nothing in a picture can say which item opens it, so the markers
@@ -43,8 +43,9 @@ import sys
 from .generation import maze_seed
 from .grid import find_entrance, find_exit
 from .quest import Quest
-from .rendering import (COLLECTIBLE_MARKER, OPEN_MARKER, WALL_MARKER,
-                        collectible_overlay, maze_lines)
+from .rendering import (ASCII_STYLE, COLLECTIBLE_MARKER, OPEN_MARKER,
+                        WALL_MARKER, collectible_overlay, maze_lines,
+                        style_name)
 
 __all__ = [
     'DEFAULT_FORMAT',
@@ -66,6 +67,7 @@ __all__ = [
     'read_save',
     'save_json',
     'save_lines',
+    'style_document',
     'write_save',
 ]
 
@@ -277,8 +279,30 @@ def quest_document(quest):
     }
 
 
+def style_document(style):
+    """Lay a style out as the keys a JSON document carries it under.
+
+    Args:
+        style: The :class:`py_maze.MazeStyle` the run drew with
+
+    Returns:
+        dict: Its name, and every field of it as the character it
+        draws. The name is the key of :data:`py_maze.STYLES` the style
+        answers to, and None for one a caller built itself; the
+        characters say what was drawn either way, which is why both go
+        in. The field names are :class:`py_maze.MazeStyle`'s own, read
+        off the object rather than written out again, so a style that
+        grows a field carries it here the same run
+    """
+
+    document = {'name': style_name(style)}
+    document.update(style._asdict())
+
+    return document
+
+
 def save_json(grid, collectibles=(), seed=None, solution=None, stats=None,
-              quest=None):
+              quest=None, style=None):
     """Write a maze out as a JSON document, for a program to read.
 
     The picture a save file draws says where the walls are and nothing
@@ -303,11 +327,23 @@ def save_json(grid, collectibles=(), seed=None, solution=None, stats=None,
             run that laid one. Left out, the document carries no
             ``quest`` key, which says the maze has nothing to fetch in
             it rather than a quest of nothing
+        style: The :class:`py_maze.MazeStyle` the run drew the maze
+            with, defaulting to :data:`py_maze.ASCII_STYLE`. Unlike
+            the two keys above it, the ``style`` key is always
+            written: a maze is drawn in some style or other whether or
+            not a caller named one, so there is no question here for
+            an absent key to answer. What a picture of this maze was
+            made of is the one thing a document cannot be read for,
+            and a program drawing its own picture of the grid wants
+            the same characters
 
     Returns:
         str: The document on a single line, so it pipes into a reader as
         it stands
     """
+
+    if style is None:
+        style = ASCII_STYLE
 
     document = {
         JSON_FORMAT_KEY: SAVE_FORMAT,
@@ -317,6 +353,7 @@ def save_json(grid, collectibles=(), seed=None, solution=None, stats=None,
         'collectibles': [list(cell) for cell in reading_order(collectibles)],
         'solution': (None if solution is None
                      else [list(cell) for cell in solution]),
+        'style': style_document(style),
     }
 
     # the measurements and the quest go in above the grid, so the keys a
@@ -333,7 +370,8 @@ def save_json(grid, collectibles=(), seed=None, solution=None, stats=None,
 
 
 def write_save(path, grid, collectibles=(), seed=None, solution=None,
-               form=DEFAULT_FORMAT, stream=None, stats=None, quest=None):
+               form=DEFAULT_FORMAT, stream=None, stats=None, quest=None,
+               style=None):
     """Save a maze so it can be replayed with --load.
 
     Args:
@@ -354,6 +392,11 @@ def write_save(path, grid, collectibles=(), seed=None, solution=None,
             Only the JSON form records it: a picture can draw a door
             and cannot say which item opens it, so a quest maze saved
             as a picture is the plain maze under it
+        style: The style the run drew with, which only the JSON form
+            records. A picture is written with the characters the
+            format fixes whatever a run is drawing in, so the one it
+            was drawn with is a thing a document says and a file of
+            the other form has no room to
 
     Raises:
         OSError: If the file cannot be written
@@ -364,7 +407,8 @@ def write_save(path, grid, collectibles=(), seed=None, solution=None,
         raise ValueError("no such format: %s" % form)
 
     if form == JSON_FORMAT:
-        text = save_json(grid, collectibles, seed, solution, stats, quest)
+        text = save_json(grid, collectibles, seed, solution, stats, quest,
+                         style)
     else:
         text = '\n'.join(save_lines(grid, collectibles, seed))
 

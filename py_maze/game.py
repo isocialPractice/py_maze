@@ -14,7 +14,7 @@ import time
 from .grid import find_entrance, find_exit
 from .keys import (read_key, read_key_posix, read_key_timed,
                    read_key_windows)
-from .rendering import (ANSI_ROW, ASCII_STYLE, CHASER_MARKER, ansi_enabled,
+from .rendering import (ANSI_ROW, ASCII_STYLE, ansi_enabled,
                         can_display, clear_screen, fit_frame, frame_diff,
                         frame_height, frame_text, frame_wraps, maze_lines,
                         quest_overlay, status_line, summary_lines,
@@ -569,7 +569,7 @@ class MazeGame:
         # any other. Before the chase begins there is nothing to draw,
         # and the plain game never adds the pair at all
         if self.chaser is not None and self.chaser.started:
-            overlays.append((CHASER_MARKER, {self.chaser.cell()}))
+            overlays.append((self.style.chaser, {self.chaser.cell()}))
 
         overlays += [
             (self.style.player, {(self.player_x, self.player_y)}),
@@ -581,7 +581,7 @@ class MazeGame:
         # become, and a box that has been emptied is gone: both read
         # off the quest as it stands rather than as it was laid
         if self.quest is not None:
-            overlays += quest_overlay(*self.quest.drawn())
+            overlays += quest_overlay(*self.quest.drawn(), style=self.style)
 
         return (["start"] + maze_lines(self.maze, overlays, self.style) +
                 ["end", self.status(), "",

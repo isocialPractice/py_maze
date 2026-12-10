@@ -10674,6 +10674,92 @@ class TestFormatOption(MainRunner, unittest.TestCase):
 
         self.assertEqual(measure.call_count, 1)
 
+    def test_the_document_says_which_style_the_run_drew_the_maze_in(self):
+        # the document stands in place of the picture, so what the
+        # picture was made of is the one thing a reader of it cannot
+        # work out from the grid. Both halves are read together: the
+        # name the run was given, and the wall the picture of that same
+        # run is actually drawn with
+        for name, style in py_maze.STYLES.items():
+            with self.subTest(style=name):
+                argv = ['-d', 'easy', '--seed', '2024', '-q',
+                        '--style', name]
+                drawn, _ = self.run_main(argv)
+                document = self.document(argv)
+
+                self.assertEqual(document['style']['name'], name)
+                self.assertEqual(document['style']['wall'], style.wall)
+                self.assertIn(document['style']['wall'],
+                              self.maze_of(drawn))
+
+    def test_the_style_key_holds_one_character_to_a_field(self):
+        # the keys are MazeStyle's own field names, read off the object
+        # rather than written out again, so a style that grows a field
+        # carries it here the same run
+        document = self.document(['-d', 'easy', '--seed', '2024', '-q'])
+        style = document['style']
+
+        self.assertEqual(sorted(style),
+                         sorted(('name',) + py_maze.MazeStyle._fields))
+        for field in py_maze.MazeStyle._fields:
+            with self.subTest(field=field):
+                self.assertEqual(style[field],
+                                 getattr(py_maze.ASCII_STYLE, field))
+
+    def test_a_caller_naming_no_style_writes_the_default_one(self):
+        # a maze is drawn in some style or other whether or not a
+        # caller named one, so there is no question here for an absent
+        # key to answer and the key is always written
+        grid = py_maze.MazeGenerator(4, 4, seed=7).generate()
+        style = json.loads(py_maze.save_json(grid))['style']
+
+        self.assertEqual(style['name'], py_maze.DEFAULT_STYLE)
+        self.assertEqual(style, py_maze.style_document(py_maze.ASCII_STYLE))
+
+    def test_a_style_the_registry_does_not_hold_is_written_unnamed(self):
+        # a caller may build a MazeStyle of its own, and it has no name
+        # to give. The characters are what a reader draws from, so they
+        # go in whether a name was found or not
+        grid = py_maze.MazeGenerator(4, 4, seed=7).generate()
+        own = py_maze.ASCII_STYLE._replace(wall='#', player='@')
+        style = json.loads(py_maze.save_json(grid, style=own))['style']
+
+        self.assertIsNone(style['name'])
+        self.assertEqual(style['wall'], '#')
+        self.assertEqual(style['player'], '@')
+
+    def test_write_save_records_the_style_in_the_document_alone(self):
+        # a picture is written with the characters the format fixes
+        # whatever a run is drawing in, so the style it was drawn in is
+        # a thing the document says and the picture has no room to
+        grid = py_maze.MazeGenerator(4, 4, seed=7).generate()
+
+        for form, carried in ((py_maze.JSON_FORMAT, True),
+                              (py_maze.TEXT_FORMAT, False)):
+            with self.subTest(form=form):
+                py_maze.write_save(self.path, grid, form=form,
+                                   style=py_maze.BLOCK_STYLE)
+                with open(self.path, encoding='utf-8') as handle:
+                    written = handle.read()
+
+                self.assertEqual('style' in written, carried)
+                if carried:
+                    # the document escapes what it cannot write as
+                    # ASCII, so the wall is read back rather than
+                    # looked for in the text
+                    self.assertEqual(
+                        json.loads(written)['style']['wall'],
+                        py_maze.BLOCK_STYLE.wall)
+
+    def test_a_document_carrying_a_style_is_still_one_the_reader_takes(
+            self):
+        # the key is written for a reader rather than read back, as the
+        # entrance, the exit and the solution already are
+        grid = py_maze.MazeGenerator(6, 6, seed=2024).generate()
+        text = py_maze.save_json(grid, (), 2024, style=py_maze.BLOCK_STYLE)
+
+        self.assertEqual(py_maze.parse_json_save(text), (grid, set(), 2024))
+
     def test_a_document_round_trips_through_the_library(self):
         generator = py_maze.MazeGenerator(6, 6, seed=2024)
         grid = generator.generate()
@@ -12050,6 +12136,12 @@ class TestCarvingSectionExamples(MainRunner, unittest.TestCase):
          'python -m py_maze -d easy --seed 2024 --braid --solve'),
         (SCRIPTING_PATH, '## A Quiet Run',
          'python -m py_maze -d easy --seed 2024 --quiet'),
+        (OPTIONS_PATH, '## Drawing Styles',
+         'python -m py_maze -d easy --seed 2024 -q --style ascii'),
+        (OPTIONS_PATH, '## Drawing Styles',
+         'python -m py_maze -d easy --seed 2024 -q --style box'),
+        (OPTIONS_PATH, '## Drawing Styles',
+         'python -m py_maze -d easy --seed 2024 -q --style block'),
     )
 
     def shown(self, path, heading, command):
@@ -12088,6 +12180,19 @@ class TestCarvingSectionExamples(MainRunner, unittest.TestCase):
 
                 self.assertEqual(self.maze_of(output),
                                  self.shown(path, heading, command))
+
+    def test_every_style_there_is_has_a_picture_among_them(self):
+        # the three above are read as the examples they are, so a
+        # fourth style shipped with no picture on the page is a style
+        # the loop above never draws - and the page's own table would
+        # go on naming it as though it were shown. The commands are
+        # what is read rather than the pictures: a style named in a
+        # command the loop runs has its picture compared by the check
+        # above, which is the half this one cannot do twice
+        drawn = {command.split('--style')[1].strip()
+                 for _, _, command in self.EXAMPLES if '--style' in command}
+
+        self.assertEqual(drawn, set(py_maze.STYLES))
 
 
 class TestScriptingSection(MainRunner, unittest.TestCase):
@@ -16312,7 +16417,9 @@ class TestMazeStyle(unittest.TestCase):
                          (py_maze.WALL_MARKER, py_maze.OPEN_MARKER,
                           py_maze.PLAYER_MARKER, py_maze.SOLUTION_MARKER,
                           py_maze.FRONTIER_MARKER, py_maze.VISITED_MARKER,
-                          py_maze.HINT_MARKER, py_maze.COLLECTIBLE_MARKER))
+                          py_maze.HINT_MARKER, py_maze.COLLECTIBLE_MARKER,
+                          py_maze.CHASER_MARKER, py_maze.DOOR_MARKER,
+                          py_maze.BOX_MARKER, py_maze.GUIDE_MARKER))
 
     def test_the_default_name_answers_with_the_default_style(self):
         self.assertIs(py_maze.STYLES[py_maze.DEFAULT_STYLE],
@@ -16362,6 +16469,58 @@ class TestMazeStyle(unittest.TestCase):
         self.assertEqual(unicodedata.name(py_maze.BLOCK_STYLE.wall),
                          'FULL BLOCK')
         self.assertEqual(py_maze.BLOCK_STYLE.open_cell, ' ')
+
+    def test_the_block_style_re_picks_the_one_marker_its_wall_takes(self):
+        # `#` was picked to out-weigh the asterisk, and nothing
+        # out-weighs a full block, so a door drawn with it beside this
+        # wall reads lighter than the wall it is set against and says
+        # the opposite of what a shut door means. The dark shade fills
+        # its cell where a corridor is empty and still reads apart
+        # from the wall, so the door reads shut and reads as a door
+        self.assertEqual(unicodedata.name(py_maze.BLOCK_STYLE.door),
+                         'DARK SHADE')
+        self.assertNotEqual(py_maze.BLOCK_STYLE.door, py_maze.DOOR_MARKER)
+
+        # the other three are read against the corridor rather than
+        # against the wall, and a corridor is a space in every style
+        self.assertEqual((py_maze.BLOCK_STYLE.chaser,
+                          py_maze.BLOCK_STYLE.box,
+                          py_maze.BLOCK_STYLE.guide),
+                         (py_maze.CHASER_MARKER, py_maze.BOX_MARKER,
+                          py_maze.GUIDE_MARKER))
+
+    def test_the_box_style_keeps_the_door_the_ascii_glyphs_settled(self):
+        # the light cross is lighter than the asterisk the door's
+        # glyph was picked against, so `#` out-weighs this wall as
+        # well and the argument holds unchanged. A style re-picking it
+        # anyway would be making that argument a second time against a
+        # wall it already answers
+        self.assertEqual(py_maze.BOX_DRAWING_STYLE,
+                         py_maze.ASCII_STYLE._replace(
+                             wall=py_maze.BOX_DRAWING_STYLE.wall))
+
+    def test_no_style_re_picks_a_marker_outside_its_wall_and_door(self):
+        # each argument is made once: ASCII_STYLE names the module
+        # constants and a style inherits every field its own wall
+        # leaves standing, so the registry holds no second answer for
+        # the player, the pickup or a mode's corridor markers
+        for name, style in py_maze.STYLES.items():
+            with self.subTest(style=name):
+                self.assertEqual(
+                    style._replace(wall=py_maze.WALL_MARKER,
+                                   door=py_maze.DOOR_MARKER),
+                    py_maze.ASCII_STYLE)
+
+    def test_every_style_draws_a_door_apart_from_wall_and_corridor(self):
+        # a shut door has to read as something other than the wall it
+        # is set against, a door nobody can pick out of the wall being
+        # a door nobody finds, and as something other than the
+        # corridor it stands in, which is what it is pretending not to
+        # be
+        for name, style in py_maze.STYLES.items():
+            with self.subTest(style=name):
+                self.assertNotEqual(style.door, style.wall)
+                self.assertNotEqual(style.door, style.open_cell)
 
     def test_every_style_is_described_for_the_help_text(self):
         # the note lives beside the style so a new one is a single
@@ -16757,71 +16916,71 @@ class TestRedrawInAStyle(unittest.TestCase):
 
 
 class TestEveryFieldOfAStyleDraws(unittest.TestCase):
-    # all three shipped styles are ASCII_STYLE._replace(wall=...), so
-    # seven of the eight fields hold the same character in every one of
-    # them: a test comparing a field against BLOCK_STYLE.<field> is
-    # comparing it against the module constant it replaced, and passes
-    # against code that ignores the style it was handed. A library
-    # caller building a MazeStyle of its own is the case that breaks,
-    # and this is the style that breaks it - eight distinct characters,
-    # none of them a marker any module defines
+    # every shipped style is ASCII_STYLE._replace() of one field or of
+    # two, so at least ten of the twelve fields hold the same character
+    # in every one of them: a test comparing a field against
+    # BLOCK_STYLE.<field> is comparing it against the module constant it
+    # replaced, and passes against code that ignores the style it was
+    # handed. A library caller building a MazeStyle of its own is the
+    # case that breaks, and this is the style that breaks it - twelve
+    # distinct characters, none of them a marker any module defines
 
     STYLE = py_maze.MazeStyle(wall='W', open_cell='_', player='P',
                               solution='S', frontier='F', visited='V',
-                              hint='H', collectible='C')
+                              hint='H', collectible='C', chaser='R',
+                              door='D', box='B', guide='G')
 
     # the markers the modules define, which the style above shares
     # none of. Every one of them is what a field falls back to once
     # the field stops being read
     MARKERS = frozenset('* o.?~$X#&@')
 
-    # the eight of those a style field falls back to, named once for
-    # the two tests that read them rather than spelled out in each.
-    # One name to a field of MazeStyle, in the order the fields are
-    # written. Because the names are here rather than only the count,
+    # one name to a field of MazeStyle, in the order the fields are
+    # written, named here once for the three tests that read them
+    # rather than spelled out in each. Because the names are here
+    # rather than only the count,
     # test_the_twelve_named_markers_are_every_marker_the_module_
     # defines fails by naming a marker left off, where the count this
     # list used to be read by failed as `len(fallbacks) != 7`
     #
-    # Five literals hold the figures this class states in prose, so a
+    # A marker a module defines and no field of a style draws has no
+    # place on this list, and the pair of counts is what says so: the
+    # set comparison names it as undefined-or-unlisted, and listing it
+    # here anyway fails `len(FALLBACK_MARKER_NAMES)` against
+    # `len(MazeStyle._fields)` instead, which is the reading that asks
+    # for a list of its own. There is no such marker today - every one
+    # of the twelve is a field - and that is the claim those two
+    # readings hold.
+    #
+    # Four literals hold the figures this class states in prose, so a
     # sentence that goes stale fails rather than merely reads wrong:
-    # `len(MazeStyle._fields)` at 8, `len(MARKERS)` at 11,
-    # `len(MODE_MARKERS)` at 4 and `len(fallbacks)` at 7 in
-    # test_the_mode_markers_leave_seven_characters_behind, and
+    # `len(MazeStyle._fields)` at 12, `len(MARKERS)` at 11 and
+    # `len(fallbacks)` at 11 in
+    # test_the_twelve_fields_fall_back_to_eleven_characters, and
     # `len(named)` at 12 in the check above it. Reading any of them
     # off the lists instead would make the claim cheap and leave the
     # prose unheld, which is what 1.0.0a19 did when its comments said
     # eight characters where there were seven
     #
-    # A ninth field is neither the one line here this comment first
-    # claimed nor the six edits it claimed next. It is the field in
-    # STYLE, a line here and a character in MARKERS above; four of
-    # the five literals - `len(MazeStyle._fields)`, `len(MARKERS)`,
-    # `len(fallbacks)` and `len(named)`, `len(MODE_MARKERS)` being
-    # the one a style field leaves where it is, since MODE_MARKERS is
-    # built from MODE_MARKER_NAMES and a style field is not a name on
-    # that list; and the prose those four send an editor to - this
-    # class's opening comment, this comment, the comment on
-    # MODE_MARKERS, the one in
+    # A thirteenth field is the field in STYLE, a line here, a
+    # character in MARKERS above, all four literals, and the prose
+    # those four send an editor to - this class's opening comment,
+    # this comment, the comment in
     # test_no_shipped_style_can_tell_a_field_from_its_marker, both
     # comments in
     # test_every_mode_draws_its_whole_play_screen_from_the_style, the
     # comment above `len(named)` in
     # test_the_twelve_named_markers_are_every_marker_the_module_
     # defines, the sentence inside
-    # test_the_mode_markers_leave_seven_characters_behind, and both
-    # test names carrying a figure, seven and twelve
+    # test_the_twelve_fields_fall_back_to_eleven_characters, and both
+    # test names carrying a figure, eleven and twelve
     #
-    # A thirteenth marker - a fifth mode marker, the cheaper case -
-    # is a line in MODE_MARKER_NAMES, a character in MARKERS, three
-    # of the five literals (`len(MARKERS)`, `len(MODE_MARKERS)` and
-    # `len(named)`), and the prose in the comments on
-    # MODE_MARKER_NAMES and MODE_MARKERS, in this comment, in the
-    # comment above `len(named)` itself, in that same sentence and in
-    # the test name carrying twelve. Until `len(named)` was pinned
-    # the last two of those were free - the two counts were updated,
-    # the suite was green, and the class went on naming twelve
-    # markers over thirteen
+    # A thirteenth marker drawn with a glyph of its own is that same
+    # list without the field in STYLE, `len(MazeStyle._fields)` being
+    # the one literal a marker outside the style leaves where it is.
+    # Until `len(named)` was pinned the two test names were free: the
+    # counts were updated, the suite was green, and the class went on
+    # naming twelve markers over thirteen
     #
     # Neither case is given a total on purpose. A total is one more
     # figure stated in prose and held by nothing, and this comment
@@ -16829,26 +16988,8 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
     FALLBACK_MARKER_NAMES = ('WALL_MARKER', 'OPEN_MARKER', 'PLAYER_MARKER',
                              'SOLUTION_MARKER', 'FRONTIER_MARKER',
                              'VISITED_MARKER', 'HINT_MARKER',
-                             'COLLECTIBLE_MARKER')
-
-    # and the four a mode lays over the maze itself, which MODE_MARKERS
-    # is built from below so that the names and the characters cannot
-    # drift apart
-    MODE_MARKER_NAMES = ('CHASER_MARKER', 'DOOR_MARKER', 'BOX_MARKER',
-                         'GUIDE_MARKER')
-
-    # those four as characters, which belong to the mode rather than to
-    # the style and are drawn whatever a run is drawing in. These are
-    # the only markers a mode's play screen may legitimately carry, and
-    # so the only ones subtracted before a screen is read against the
-    # style it was drawn in: the seven characters left in MARKERS are
-    # exactly what the eight style fields fall back to - seven
-    # characters over eight fields because FRONTIER_MARKER and
-    # HINT_MARKER are both `?` - and taking those out as well removes
-    # every fallback the reading exists to catch before the comparison
-    # runs
-    MODE_MARKERS = frozenset(getattr(py_maze, name)
-                             for name in MODE_MARKER_NAMES)
+                             'COLLECTIBLE_MARKER', 'CHASER_MARKER',
+                             'DOOR_MARKER', 'BOX_MARKER', 'GUIDE_MARKER')
 
     # open cells of the fixed maze the solution does not run through,
     # so a pickup laid on one is a cell the solution overlay is not
@@ -16916,20 +17057,20 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
         self.assertEqual(len(set(self.STYLE)), len(self.STYLE))
         self.assertEqual(set(self.STYLE) & self.MARKERS, frozenset())
 
-        for name in self.FALLBACK_MARKER_NAMES + self.MODE_MARKER_NAMES:
+        for name in self.FALLBACK_MARKER_NAMES:
             with self.subTest(marker=name):
                 self.assertIn(getattr(py_maze, name), self.MARKERS)
 
     def test_the_twelve_named_markers_are_every_marker_the_module_defines(
             self):
-        # the two lists above are written out by hand, and MARKERS is
-        # the characters they hold. A marker added to a module and left
-        # off both - the glyph a mode or a style field the roadmap
-        # still owes would arrive with - is read by nothing: the loop
-        # above walks the names it was given, and the counts below hold
-        # the lists against each other rather than against the module.
-        # So the modules are read back, and a marker left unlisted is
-        # named rather than reported as a count that moved
+        # the list above is written out by hand, and MARKERS is the
+        # characters it holds. A marker added to a module and left off
+        # it - the glyph a style field the roadmap still owes would
+        # arrive with - is read by nothing: the loop above walks the
+        # names it was given, and the counts below hold the list
+        # against itself rather than against the module. So the
+        # modules are read back, and a marker left unlisted is named
+        # rather than reported as a count that moved
         #
         # dir(py_maze) was what this read until 1.0.0a22, and it holds
         # what the package re-exports rather than what a module
@@ -16940,7 +17081,7 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
         # the reading that was meant to name it. __all__ is the line a
         # new constant is easiest to miss, so the unexported half is
         # the likelier one for the glyph still owed to arrive in
-        named = set(self.FALLBACK_MARKER_NAMES + self.MODE_MARKER_NAMES)
+        named = set(self.FALLBACK_MARKER_NAMES)
         defined = {attribute for module in self.modules()
                    for attribute in dir(module)
                    if attribute.endswith('_MARKER')}
@@ -16948,59 +17089,69 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
         # the figure this check's own name states, which nothing read
         # until 1.0.0a23. The comparison below is a set against a set,
         # so a thirteenth marker listed above and defined in a module
-        # passes it, and the counts a thirteenth marker does move -
-        # `len(MARKERS)` and `len(MODE_MARKERS)` - are updated and
-        # green while this name and the sentence in
-        # test_the_mode_markers_leave_seven_characters_behind go on
+        # passes it, and the count a thirteenth marker does move -
+        # `len(MARKERS)`, where it is drawn with a glyph of its own -
+        # is updated and green while this name and the sentence in
+        # test_the_twelve_fields_fall_back_to_eleven_characters go on
         # saying twelve
         #
-        # It is also the only reading that holds the length of the two
-        # lists at all. MODE_MARKERS is a frozenset built from
-        # MODE_MARKER_NAMES, so a fifth mode marker drawn as one of
-        # the four glyphs MODE_MARKERS already holds leaves
-        # `len(MARKERS)` at 11 and `len(MODE_MARKERS)` at 4, and
-        # every other count in this class with it. The other seven
-        # characters of MARKERS are not that case: drawn as one of
-        # them a fifth mode marker takes `len(MODE_MARKERS)` to 5 and
-        # fails there as well, so it is four of the eleven glyphs
-        # this reading is the only check against
+        # It is also the only reading that holds the length of the
+        # list at all. MARKERS holds characters rather than names, so
+        # a thirteenth marker drawn with one of the eleven glyphs it
+        # already holds - as FRONTIER_MARKER and HINT_MARKER already
+        # share one - moves no count in this class whatever, and this
+        # is the only reading it fails
         self.assertEqual(len(named), 12)
         self.assertEqual(defined, named,
                          'a marker on one of these and not the other is '
                          'either unread here or no longer defined')
 
-    def test_the_mode_markers_leave_seven_characters_behind(self):
-        # the figure both comments on MODE_MARKERS state, read off the
-        # sets rather than left to a reader to count. The 1.0.0a19
-        # comments said eight characters, which is the count of the
-        # fields: MARKERS holds eleven characters for twelve module
-        # markers, four of them a mode's, so what a style field can
-        # fall back to is seven characters over eight fields,
-        # FRONTIER_MARKER and HINT_MARKER both being `?`
+    def test_the_twelve_fields_fall_back_to_eleven_characters(self):
+        # the figures the comments of this class state, read off the
+        # sets rather than left to a reader to count. MARKERS holds
+        # eleven characters for twelve module markers, so what the
+        # twelve style fields fall back to is eleven characters over
+        # twelve fields - FRONTIER_MARKER and HINT_MARKER are both
+        # `?`, which is the one glyph two fields share.
         #
-        # Four of those five figures are pinned below. The twelve is
-        # pinned by `len(named)` in the check above, which is where it
-        # has to be - nothing here reads the names, so this sentence
-        # stated it unheld until 1.0.0a23
+        # Every marker a module defines is a field of a style since
+        # the door became one, so the characters the fields fall back
+        # to are the whole of MARKERS rather than a part of it. That
+        # equality is the claim: a marker drawn by no field would
+        # leave a character on the right-hand side with nothing on
+        # the left to answer for it
+        #
+        # Three of the four figures are pinned below. The twelve
+        # markers is pinned by `len(named)` in the check above, which
+        # is where it has to be - nothing here reads the names, so
+        # this sentence stated it unheld until 1.0.0a23
         fallbacks = frozenset(getattr(py_maze, name)
                               for name in self.FALLBACK_MARKER_NAMES)
 
         self.assertEqual(len(self.FALLBACK_MARKER_NAMES),
                          len(py_maze.MazeStyle._fields))
-        self.assertEqual(len(py_maze.MazeStyle._fields), 8)
+        self.assertEqual(len(py_maze.MazeStyle._fields), 12)
         self.assertEqual(len(self.MARKERS), 11)
-        self.assertEqual(len(self.MODE_MARKERS), 4)
-        self.assertEqual(self.MARKERS - self.MODE_MARKERS, fallbacks)
-        self.assertEqual(len(fallbacks), 7)
+        self.assertEqual(fallbacks, self.MARKERS)
+        self.assertEqual(len(fallbacks), 11)
 
     def test_no_shipped_style_can_tell_a_field_from_its_marker(self):
         # why the style above had to be written rather than taken from
-        # the registry: every shipped style replaces the wall alone, so
-        # its other seven fields are the module constants themselves
+        # the registry: a shipped style replaces its wall, and the
+        # block style its door with it, so every field it did not
+        # replace holds the module constant itself. Read as the fields
+        # it keeps rather than as a fixed list of two, so a style that
+        # comes to re-pick a third is read for what it kept
         for name, style in py_maze.STYLES.items():
             with self.subTest(style=name):
-                self.assertLessEqual(set(style) - {style.wall},
-                                     self.MARKERS)
+                kept = {drawn for field, drawn
+                        in zip(style._fields, style)
+                        if drawn == getattr(py_maze.ASCII_STYLE, field)}
+
+                self.assertLessEqual(kept, self.MARKERS)
+                self.assertGreater(len(kept), 1,
+                                   '%s keeps nothing of the default, so '
+                                   'the style above is unnecessary' % name)
 
     def test_the_grid_draws_its_walls_and_its_open_cells_from_the_style(self):
         grid = self.grid()
@@ -17073,14 +17224,13 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
         self.assertLessEqual(set(''.join(rows)), set(self.STYLE))
 
     def test_every_mode_draws_its_whole_play_screen_from_the_style(self):
-        # a mode lays its own markers over the maze, and those are the
-        # mode's rather than the style's, so the reading here is that
-        # nothing a style does reach falls back to a module constant.
-        # MODE_MARKERS is what that costs and all it costs: subtracting
-        # the whole of MARKERS instead takes the seven characters the
-        # eight style fields fall back to out of the set as well, and
-        # the subset then holds against a screen drawn entirely in
-        # module constants
+        # a mode lays its own markers over the maze, and those are
+        # fields of the style since the door became one, so a play
+        # screen carries nothing the style was not asked for. Nothing
+        # is subtracted before the reading: the four a mode draws used
+        # to be, and a screen that drew its door as `#` passed while
+        # saying the opposite of what a shut door means beside a full
+        # block
         grid = self.grid()
 
         for name in py_maze.MODES:
@@ -17103,8 +17253,39 @@ class TestEveryFieldOfAStyleDraws(unittest.TestCase):
                     with self.subTest(pickup=(x, y)):
                         self.assertEqual(rows[y][x], self.STYLE.collectible)
 
-                self.assertLessEqual(set(''.join(rows)) - self.MODE_MARKERS,
-                                     set(self.STYLE))
+                self.assertLessEqual(set(''.join(rows)), set(self.STYLE))
+
+    def test_a_mode_draws_its_own_four_markers_from_the_style(self):
+        # the check above reads a screen for what it may not carry.
+        # This one reads it for what it must: the four fields a mode
+        # lays over the maze, each on the cell the mode put it on.
+        # Without it a mode drawing all four from the module constants
+        # fails nothing here, the subset above holding on characters
+        # it never reached
+        grid = self.grid()
+
+        quest = py_maze.game_mode('quest')(grid, style=self.STYLE)
+        doors, boxes, guide = quest.quest.drawn()
+        rows = self.rows_of(quest.frame(), grid)
+
+        self.assertTrue(doors and boxes and guide,
+                        'the quest laid nothing on the maze to read')
+        for x, y in doors:
+            with self.subTest(door=(x, y)):
+                self.assertEqual(rows[y][x], self.STYLE.door)
+        for x, y in sorted(boxes):
+            with self.subTest(box=(x, y)):
+                self.assertEqual(rows[y][x], self.STYLE.box)
+        self.assertEqual(rows[guide[1]][guide[0]], self.STYLE.guide)
+
+        # the chaser is drawn from the step the chase starts on, so a
+        # frame built before that carries no chaser at all
+        chase = py_maze.game_mode('chase')(grid, style=self.STYLE)
+        chase.chaser.start(0)
+        x, y = chase.chaser.cell()
+
+        self.assertEqual(self.rows_of(chase.frame(), grid)[y][x],
+                         self.STYLE.chaser)
 
 
 class TestStyleOption(MainRunner, unittest.TestCase):
@@ -17112,11 +17293,13 @@ class TestStyleOption(MainRunner, unittest.TestCase):
     # to draw exactly what it drew before the option existed, which is
     # most of what is read here
 
-    def drawn(self, name=None):
+    def drawn(self, name=None, rest=()):
         # the maze one run printed, in the style named or in none
         #
         # Args:
         #     name: The style to name, or None to name none at all
+        #     rest: Any further options the run is given, for a
+        #         picture that takes more than a style to draw
         #
         # Returns:
         #     str: The picture, without the markers around it
@@ -17125,7 +17308,7 @@ class TestStyleOption(MainRunner, unittest.TestCase):
         if name is not None:
             argv += ['--style', name]
 
-        output, _ = self.run_main(argv)
+        output, _ = self.run_main(argv + list(rest))
         return self.maze_of(output)
 
     def test_the_option_defaults_to_the_style_py_maze_always_drew(self):
@@ -17179,6 +17362,17 @@ class TestStyleOption(MainRunner, unittest.TestCase):
                            '--style', 'block'])
 
         asked.assert_called_once_with('block')
+
+    def test_a_quest_run_draws_its_doors_in_the_style_it_drew_in(self):
+        # the picture a run prints carries a mode's markers as well, so
+        # the style has to reach the overlay a quest is drawn with and
+        # not the lattice under it alone. A door drawn `#` beside a
+        # full block reads lighter than the wall it is set against,
+        # which is the one thing a shut door must not do
+        drawn = self.drawn('block', ['--mode', 'quest'])
+
+        self.assertIn(py_maze.BLOCK_STYLE.door, drawn)
+        self.assertNotIn(py_maze.DOOR_MARKER, drawn)
 
     def test_a_run_drawing_in_a_style_still_saves_in_the_default(self):
         # the picture and the file part here: a save file is read back
@@ -17276,6 +17470,17 @@ class TestDrawingStylesDocumented(unittest.TestCase):
 
         self.assertIn('falls back', said)
         self.assertIn('save', said)
+
+    def test_the_section_says_which_marker_a_style_re_picks(self):
+        # a style carries a mode's markers as well, and the block
+        # style draws a door of its own: the page is where a reader
+        # meets that, and the glyph is the whole of the telling, so the
+        # character itself is what is read for rather than prose about
+        # it
+        said = self.section()
+
+        self.assertIn('`%s`' % py_maze.BLOCK_STYLE.door, said)
+        self.assertIn('door', said)
 
     def test_the_section_says_which_code_page_the_legacy_writer_reads(self):
         # the clause this paragraph has now been corrected over twice,

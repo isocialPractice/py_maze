@@ -262,6 +262,12 @@ python -m py_maze -w 2 -H 3 --seed 2024 -c 2 --solve --format json --save -
   "exit": [3, 6],
   "collectibles": [[1, 3], [1, 5]],
   "solution": [[1, 0], [1, 1], [1, 2], [1, 3], [2, 3], [3, 3], [3, 4], [3, 5], [3, 6]],
+  "style": {
+    "name": "ascii", "wall": "*", "open_cell": " ", "player": "o",
+    "solution": ".", "frontier": "?", "visited": "~", "hint": "?",
+    "collectible": "$", "chaser": "X", "door": "#", "box": "&",
+    "guide": "@"
+  },
   "grid": [
     [true, false, true, true, true],
     [true, false, true, false, true],
@@ -295,6 +301,7 @@ picture:
 | `exit` | The `(x, y)` of the exit |
 | `collectibles` | Every open cell holding a pickup, in reading order. `[]` when there are none |
 | `solution` | The route from the entrance to the exit, cell by cell, when `--solve` or `--animate` asked for one. `null` otherwise, and `null` when there is no way through |
+| `style` | The characters the run drew the maze with: `name` for the style it drew in, and one key per field of `MazeStyle` holding the single character that field draws |
 | `stats` | What the maze measures, when `--stats` asked for it. Absent otherwise, rather than `null`: see [Reading a maze](analysis.html) for the keys it holds |
 | `quest` | The doors and boxes `--mode quest` laid into the maze. Absent for a maze with nothing to fetch in it, which is every maze a picture can draw |
 | `grid` | The maze itself: a list of rows of `true` and `false`, `true` for a wall |
@@ -305,11 +312,11 @@ work them out again; py_maze itself works them out, which is why a document
 and a picture of the same maze play identically.
 
 `grid` is required and every other key is optional. `entrance`, `exit`,
-`solution` and `stats` are written for a reader and are not read back: a
-loaded document hands back the same three things a loaded picture does, the
-grid, the collectibles and the seed. `quest` is the one exception, and the
-one key a picture has no way of carrying, so it is read back and handed
-over beside those three.
+`solution`, `style` and `stats` are written for a reader and are not read
+back: a loaded document hands back the same three things a loaded picture
+does, the grid, the collectibles and the seed. `quest` is the one exception,
+and the one key a picture has no way of carrying, so it is read back and
+handed over beside those three.
 
 A `quest` is an object of three keys, and every one of them is optional:
 
@@ -337,6 +344,43 @@ door and the box holding what opens it carry the same number. Nothing
 checks that every door has a box, or that a box can be reached before the
 door it opens: the reader checks the file rather than the maze, exactly as
 it loads a maze with no way through.
+
+A `style` is `name` and one key for every field of `py_maze.MazeStyle`:
+
+```json
+"style": {
+  "name": "block", "wall": "\u2588", "open_cell": " ", "player": "o",
+  "solution": ".", "frontier": "?", "visited": "~", "hint": "?",
+  "collectible": "$", "chaser": "X", "door": "\u2593", "box": "&",
+  "guide": "@"
+}
+```
+
+`\u2588` is the full block and `\u2593` the dark shade. py_maze escapes
+every character it cannot write as ASCII, so a document is pure ASCII
+however the maze was drawn and pipes to a destination whose own encoding
+could not have carried the characters themselves. To a JSON reader the
+escape and the character are the same string.
+
+`name` is the name `--style` answers to - `ascii`, `box` or `block` - and
+`null` for a style a library caller built itself, which has no name to
+give. Every other key holds the single character that field draws, so a
+program drawing its own picture of the grid has what py_maze drew without
+having to know what a name stands for.
+
+It records what was drawn rather than what was asked for. A style the
+destination cannot carry falls back to `ascii` before anything is drawn,
+so a run asked for the lattice on a console that has no box-drawing
+characters writes the asterisk here, which is what it put on the screen.
+Unlike `stats` and `quest` the key is always written: a maze is drawn in
+some style or other whatever a run was asked for, so there is no question
+here for an absent key to answer.
+
+The key says nothing about the picture a text save draws, which has none.
+That form fixes the characters a picture is read back from, so it is
+written in `ascii` whatever the run was drawing in - the same pairing
+[Drawing Styles](options.html#drawing-styles) sets out from the option's
+side.
 
 `stats` is the one key a run leaves out rather than writing as `null`. The
 others say something about every maze, so `null` is an answer for them; a

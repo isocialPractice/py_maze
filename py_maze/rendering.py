@@ -77,6 +77,7 @@ __all__ = [
     'solution_overlay',
     'stats_lines',
     'status_line',
+    'style_name',
     'summary_lines',
     'terminal_size',
     'wipe_rows',
@@ -121,6 +122,14 @@ CHASER_MARKER = 'X'
 # characters, so such a row would be dropped rather than refused as
 # the unexpected character it is anywhere else on the line. That only
 # ever happens to a grid drawn on screen, which nothing reads back
+#
+# All four of the markers above are the ascii style's answers rather
+# than every style's, and MazeStyle carries them as fields of its own
+# so that a style says what a mode draws in it. The door is the one
+# whose argument a new wall can take out from under it: '#' out-weighs
+# the asterisk and the light cross both, so the box style keeps it,
+# and nothing out-weighs a full block, so BLOCK_STYLE re-picks it and
+# leaves the other three alone
 DOOR_MARKER = '#'
 BOX_MARKER = '&'
 GUIDE_MARKER = '@'
@@ -129,16 +138,15 @@ GUIDE_MARKER = '@'
 class MazeStyle(collections.namedtuple(
         'MazeStyle',
         ('wall', 'open_cell', 'player', 'solution', 'frontier', 'visited',
-         'hint', 'collectible'))):
+         'hint', 'collectible', 'chaser', 'door', 'box', 'guide'))):
     """The characters one drawing of a maze is made of.
 
-    Eight of the markers above, gathered so that a second way of
-    drawing a maze is a second object rather than a branch inside
-    :func:`maze_lines`. The wall and the open cell belong here for the
-    same reason the player and the solution do: they are characters a
-    picture is made out of, not facts about the maze, and a caller who
-    wants the lattice drawn differently wants all of them settled
-    together.
+    Every marker above, gathered so that a second way of drawing a maze
+    is a second object rather than a branch inside :func:`maze_lines`.
+    The wall and the open cell belong here for the same reason the
+    player and the solution do: they are characters a picture is made
+    out of, not facts about the maze, and a caller who wants the
+    lattice drawn differently wants all of them settled together.
 
     Every field is exactly one character. A maze is drawn one character
     to a cell, and every measurement taken of a frame - the row a line
@@ -146,12 +154,16 @@ class MazeStyle(collections.namedtuple(
     write again - counts characters, so a marker two characters wide
     would move the whole picture rather than change what is on it.
 
-    The chaser, the door, the box and the guide are not fields of a
-    style. Each belongs to one mode and was picked to say something a
-    glyph had to argue for - the door has to read heavier than the wall
-    beside it, as the comment above sets out - so a style re-picking
-    them would be making those arguments again against a wall it knows
-    nothing about. A mode's markers stay the mode's.
+    The last four are a mode's own: the chaser chase mode sets on the
+    player, and the shut door, the box and the guide of a quest. They
+    are fields here because a mode draws on the screen the style drew,
+    and a glyph picked against one wall can say something else beside
+    another - a shut door has to read heavier than the wall it is set
+    against, as the comment above sets out, which '#' does beside an
+    asterisk and does not beside a full block. None of those arguments
+    is made twice: :data:`ASCII_STYLE` names the module constants, and
+    a style built from it with ``_replace`` re-picks the fields its own
+    wall breaks and inherits the rest.
     """
 
     __slots__ = ()
@@ -164,7 +176,9 @@ class MazeStyle(collections.namedtuple(
 ASCII_STYLE = MazeStyle(wall=WALL_MARKER, open_cell=OPEN_MARKER,
                         player=PLAYER_MARKER, solution=SOLUTION_MARKER,
                         frontier=FRONTIER_MARKER, visited=VISITED_MARKER,
-                        hint=HINT_MARKER, collectible=COLLECTIBLE_MARKER)
+                        hint=HINT_MARKER, collectible=COLLECTIBLE_MARKER,
+                        chaser=CHASER_MARKER, door=DOOR_MARKER,
+                        box=BOX_MARKER, guide=GUIDE_MARKER)
 
 # the same maze drawn with the light box-drawing characters. The wall is
 # the one field that changes: a wall is a whole cell here rather than
@@ -174,15 +188,35 @@ ASCII_STYLE = MazeStyle(wall=WALL_MARKER, open_cell=OPEN_MARKER,
 # a corner or a straight piece would read as a wall with the wrong ends
 # on it. What is drawn over the lattice stays as it is: those markers
 # are read against whatever the wall turns out to be, and all of them
-# already draw wherever this wall does
+# already draw wherever this wall does. The door is read against the
+# wall rather than against the corridor, and the light cross is
+# lighter than the asterisk its glyph was picked against, so '#'
+# out-weighs this wall as well and the argument holds unchanged
 BOX_DRAWING_STYLE = ASCII_STYLE._replace(
     wall='\N{BOX DRAWINGS LIGHT VERTICAL AND HORIZONTAL}')
 
 # the same maze drawn with a solid block, for a console whose font
 # leaves the asterisk hard to pick out from the spaces around it. The
 # open cell stays a space, so the maze reads as one wall with the
-# corridors cut out of it rather than as a grid of characters
-BLOCK_STYLE = ASCII_STYLE._replace(wall='\N{FULL BLOCK}')
+# corridors cut out of it rather than as a grid of characters.
+#
+# The door is the one marker this wall takes the argument out from
+# under. Nothing reads heavier than a full block, so the ascii '#'
+# arrives lighter than the wall it is set against and says the
+# opposite of what a shut door means. The dark shade answers from the
+# other side instead: it fills its cell with ink where a corridor is
+# empty, so it reads as a piece of the wall rather than as a gap in
+# one, and it still reads apart from the full block, so a player can
+# see which cell the door is. It sits in the same code pages as the
+# wall - cp437 and cp850 carry both, cp1252 neither - so the style is
+# carried or falls back whole, as drawable_style demands of one.
+#
+# The chaser, the box and the guide are read against the corridor
+# rather than against the wall: each is something standing in a
+# corridor, and a space is what every style leaves around them, so all
+# three keep the glyph the ascii style picked
+BLOCK_STYLE = ASCII_STYLE._replace(wall='\N{FULL BLOCK}',
+                                   door='\N{DARK SHADE}')
 
 # the name each style answers to, and the characters it draws with
 STYLES = {
@@ -592,6 +626,26 @@ def drawable_style(name=DEFAULT_STYLE, stream=None):
         return style
 
     return ASCII_STYLE
+
+
+def style_name(style):
+    """Name the style a maze was drawn with, where it has a name.
+
+    Args:
+        style: The :class:`MazeStyle` a picture was drawn in
+
+    Returns:
+        str: The key of :data:`STYLES` it answers to, or None for a
+        style built by a caller rather than shipped here. The
+        characters are the whole of what a style is, so a name is
+        shorthand for one py_maze ships and never the answer itself
+    """
+
+    for name, shipped in STYLES.items():
+        if shipped == style:
+            return name
+
+    return None
 
 
 def clear_screen(stream=None):
@@ -1038,7 +1092,7 @@ def collectible_overlay(collectibles, style=None):
     return [(style.collectible, set(collectibles))] if collectibles else []
 
 
-def quest_overlay(doors=(), boxes=(), guide=None):
+def quest_overlay(doors=(), boxes=(), guide=None, style=None):
     """Build the overlays that draw a quest over a maze.
 
     The three are returned from the most important to the least, as
@@ -1053,14 +1107,22 @@ def quest_overlay(doors=(), boxes=(), guide=None):
         boxes: Cells holding a box that has not been opened
         guide: The cell the hint-giving character waits on, or None for
             a maze with nobody in it
+        style: The :class:`MazeStyle` the three are drawn in, as for
+            solution_overlay, defaulting to :data:`ASCII_STYLE`. A shut
+            door is read against the wall it is set against, so the
+            style the maze under it is drawn in is the style these are
+            taken from
 
     Returns:
         list: Overlays for maze_lines, empty when there is nothing of a
         quest to draw
     """
 
-    drawn = [(DOOR_MARKER, set(doors)), (BOX_MARKER, set(boxes)),
-             (GUIDE_MARKER, {tuple(guide)} if guide is not None else set())]
+    if style is None:
+        style = ASCII_STYLE
+
+    drawn = [(style.door, set(doors)), (style.box, set(boxes)),
+             (style.guide, {tuple(guide)} if guide is not None else set())]
 
     return [pair for pair in drawn if pair[1]]
 

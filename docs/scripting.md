@@ -64,6 +64,12 @@ python -m py_maze -w 2 -H 2 --seed 2024 --solve --format json
   "exit": [3, 4],
   "collectibles": [],
   "solution": [[1, 0], [1, 1], [1, 2], [1, 3], [2, 3], [3, 3], [3, 4]],
+  "style": {
+    "name": "ascii", "wall": "*", "open_cell": " ", "player": "o",
+    "solution": ".", "frontier": "?", "visited": "~", "hint": "?",
+    "collectible": "$", "chaser": "X", "door": "#", "box": "&",
+    "guide": "@"
+  },
   "grid": [
     [true, false, true, true, true],
     [true, false, true, false, true],
@@ -77,7 +83,10 @@ python -m py_maze -w 2 -H 2 --seed 2024 --solve --format json
 `grid` is the maze itself, a list of rows of `true` and `false` with `true`
 for a wall. `solution` is `null` unless `--solve` or `--animate` asked for
 one, and `collectibles` is empty unless `--collectibles` scattered any.
-Every key is specified in [the save file format](save-format.md).
+`style` is the characters the run drew with, so a script that draws its own
+picture of the grid need not guess at them: `--style block` writes the full
+block under `wall` there. Every key is specified in [the save file
+format](save-format.md).
 
 A JSON run is quiet whether or not `--quiet` is given, since a document
 with `Generating maze...` in front of it is not a document any more. The

@@ -125,11 +125,14 @@ is the plain maze under it. [Game modes](modes.md) has all three.
 | `@` | The guide, in quest mode | `GUIDE_MARKER` |
 
 That table is the `ascii` style, which is the one `--style` defaults to.
-`box` draws its wall with the light cross and `block` with the full block;
-everything laid over the maze is drawn the same way in all three. On the
-package the three are `ASCII_STYLE`, `BOX_DRAWING_STYLE` and `BLOCK_STYLE`,
-mapped from their names by `STYLES`, with `named_style` looking one up and
-`drawable_style` settling on one the destination can carry.
+`box` draws its wall with the light cross and `block` with the full block,
+and `block` draws the door with the dark shade as well: nothing out-weighs a
+full block, and a shut door has to read heavier than the wall it is set
+against. Everything else laid over the maze is drawn the same way in all
+three. On the package the three are `ASCII_STYLE`, `BOX_DRAWING_STYLE` and
+`BLOCK_STYLE`, mapped from their names by `STYLES`, with `named_style`
+looking one up, `drawable_style` settling on one the destination can carry
+and `style_name` naming one already in hand.
 
 ## Status codes
 
