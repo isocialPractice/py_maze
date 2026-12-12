@@ -37,6 +37,63 @@ into a `## Complete` section at the bottom of this file.
   the other eleven matrix combinations untouched
   - From: Rendering Styles and Character Sets
 
+### Code Review Override - the eight a twelve-field style joins up into
+
+#### Resolve Issues
+
+- [ ] Style Markers 1
+  - **Issue**: two comments in `py_maze/rendering.py` still describe the
+    eight-field style this item replaced. `drawable_style` asks one
+    question of the whole style, and the comment above it
+    (`py_maze/rendering.py:624`) calls it "one question for the eight of
+    them" where `''.join(style)` is now twelve characters: that sentence is
+    the only prose saying what the single `can_display` call covers, so an
+    editor adding a thirteenth field reads that the join reaches eight of
+    them. `grep -rn '\beight\b' py_maze/ docs/` finds it as the one stale
+    number word left in the package and its pages, every other figure this
+    turn moved having been carried. Second, the paragraph this turn added
+    at `py_maze/rendering.py:126` opens "All four of the markers above"
+    from inside the comment block that sits above `DOOR_MARKER = '#'`, so
+    three of the four it names - the door, the box and the guide - are
+    defined below it and `CHASER_MARKER` is the only one above; a reader
+    sent up the file finds one marker of the four
+  - **Goal**: say twelve where the comment says eight, or better, word it
+    off the fields so the next field added moves no figure at all - "one
+    question for every field of the style" states no count to go stale.
+    Then point the paragraph at `:126` at the markers it means, the chaser
+    above it and the three the block it opens introduces, rather than at
+    "above". Nothing reads either sentence, so neither can fail: the
+    literals that hold this class of figure live in
+    `TestEveryFieldOfAStyleDraws`, and a count worth keeping in prose here
+    is a count worth pinning there
+  - From: Rendering Styles and Character Sets
+
+#### Found Issues
+
+- [ ] Two places still name a quest door `#` with nothing beside it
+  - **Issue**: `1.0.0a24`'s **Changed** entry says "Three pages say which
+    marker a style re-picks", and that sweep reached the options page, the
+    cheat sheet and the "What Each Mode Draws" section of the modes page.
+    Two places naming the glyph were left. `docs/playing.md:211` says "A
+    door (`#`) is a cell you cannot pass yet rather than a corridor, and it
+    is drawn heavier than the `*` wall beside it to say so" - the same
+    argument this turn narrowed on `docs/modes.md` for belonging to the
+    `ascii` style rather than to every style - and the word "style" appears
+    nowhere on that page at all. `docs/modes.md:100`, in that page's own
+    Quest Mode section, says "A **door**, drawn `#`, stays closed" with no
+    caveat, 45 lines after the caveat its earlier section now carries. A
+    reader meeting quest mode at either place and playing
+    `--mode quest --style block` looks for a `#` that is drawn `▓`
+  - **Goal**: give each the clause the options page's own quest section
+    already carries at `docs/options.md:410` - that those are the default
+    style's glyphs, and `--style block` draws the door with the dark shade
+    - pointing at `options.html#drawing-styles` the way the modes page
+    points from its first section. `test_the_section_says_which_marker_a_
+    style_re_picks` reads the options page alone, so weigh whether the
+    pages that name the glyph are worth reading the same way: a page
+    written later is how this miss happens again
+  - From: Code Review Override - the eight a twelve-field style joins up into
+
 ## Fixes and Hardening
 
 Bug fixes and robustness improvements to the existing game. Completing an
@@ -3785,7 +3842,8 @@ None of these move the version.
     literal of five and two of four old ones while the comment still says
     the fourth of four and two of three
   - From: Code Review Override - the untracked year files nothing holds to
-- [x] Draw a mode's own markers in the style the run is drawing in. The
+- [x] **Style Markers**: Draw a mode's own markers in the style the run is
+  drawing in. The
   chaser, the door, the box and the guide are module constants a style does
   not reach, and the door's glyph was picked to read heavier than the `*`
   wall beside it - which it does not do beside a full block, so a

@@ -44,7 +44,13 @@ opposite of what a shut door means. The JSON document says which style the
 run drew in, the library page tables the styles at last, and the pictures
 the options page shows for each one are run as written. The three entries
 under **Fixed** are the comment work that had been waiting under
-`## [Unreleased]`, which this version drains.
+`## [Unreleased]`, which this version drains, and they describe the comment
+on `FALLBACK_MARKER_NAMES` as that work left it rather than as this version
+leaves it: the style work above took `MODE_MARKERS` out, so the comment is
+back to four literals rather than the five the first of those entries gives
+it, and the sentence above `len(named)` holds for any of the eleven glyphs
+`MARKERS` already carries rather than splitting them four from seven. The
+first entry under **Changed** is where that is recorded.
 
 ### Added
 
