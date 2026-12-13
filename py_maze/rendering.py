@@ -123,7 +123,8 @@ CHASER_MARKER = 'X'
 # the unexpected character it is anywhere else on the line. That only
 # ever happens to a grid drawn on screen, which nothing reads back
 #
-# All four of the markers above are the ascii style's answers rather
+# The chaser above and the three markers this block introduces - the
+# door, the box and the guide - are the ascii style's answers rather
 # than every style's, and MazeStyle carries them as fields of its own
 # so that a style says what a mode draws in it. The door is the one
 # whose argument a new wall can take out from under it: '#' out-weighs
@@ -621,7 +622,8 @@ def drawable_style(name=DEFAULT_STYLE, stream=None):
     style = named_style(name)
 
     # every field is one character, so the style joins up into the text
-    # can_display is asked about: one question for the eight of them
+    # can_display is asked about: one question for every field of it,
+    # which states no count for a thirteenth field to leave behind
     if can_display(''.join(style), stream):
         return style
 

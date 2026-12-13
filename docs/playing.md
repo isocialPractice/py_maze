@@ -211,9 +211,11 @@ The two are covered in full under
 `--mode quest` is the same maze with the way on shut. A door (`#`) is a
 cell you cannot pass yet rather than a corridor, and it is drawn heavier
 than the `*` wall beside it to say so: it stays closed until the matching
-item is carried,
-and the item is in a box (`&`) hidden in the part of the maze that can
-already be reached:
+item is carried, and the item is in a box (`&`) hidden in the part of the
+maze that can already be reached. Those are the default style's glyphs, and
+the door's argument is made against the asterisk, so `--style block` draws
+the door with the dark shade `▓` instead, for the reason
+[drawing styles](options.html#drawing-styles) gives:
 
 ```
 start

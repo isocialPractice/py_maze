@@ -80,6 +80,7 @@ CHEATSHEET_PATH = os.path.join(DOCS_DIR, 'CHEATSHEET.md')
 LIBRARY_PATH = os.path.join(DOCS_DIR, 'library.md')
 MODES_PATH = os.path.join(DOCS_DIR, 'modes.md')
 OPTIONS_PATH = os.path.join(DOCS_DIR, 'options.md')
+PLAYING_PATH = os.path.join(DOCS_DIR, 'playing.md')
 SAVE_FORMAT_PATH = os.path.join(DOCS_DIR, 'save-format.md')
 SCRIPTING_PATH = os.path.join(DOCS_DIR, 'scripting.md')
 
@@ -17501,6 +17502,58 @@ class TestDrawingStylesDocumented(unittest.TestCase):
 
     def test_the_readme_sends_a_reader_to_the_option(self):
         self.assertIn('`--style`', read_project_file(README_PATH))
+
+    def quest_section(self, path, name):
+        # the Quest Mode section of a page that draws a quest in prose,
+        # its wrap closed up so the prose is read as the sentences it is
+        #
+        # Args:
+        #     path: The page's absolute path
+        #     name: The page's name, for a failure to read by
+        #
+        # Returns:
+        #     str: The section, as one line
+
+        found = re.search(r'\n## Quest Mode\n(.*?)(?=\n## |\Z)',
+                          read_project_file(path), re.DOTALL)
+        self.assertIsNotNone(found, '%s has no Quest Mode section' % name)
+        return ' '.join(found.group(1).split())
+
+    def quest_door_is_named_both_ways(self, path, name):
+        # one page's quest prose, read for the pair of door glyphs and
+        # the section that says why there are two of them
+        #
+        # Args:
+        #     path: The page's absolute path
+        #     name: The page's name, for a failure to read by
+
+        said = self.quest_section(path, name)
+
+        self.assertIn('`%s`' % py_maze.DOOR_MARKER, said)
+        self.assertIn('`%s`' % py_maze.BLOCK_STYLE.door, said)
+        self.assertIn('options.html#drawing-styles', said)
+
+    # the two pages below name the door in their own quest prose, and
+    # until 1.0.0a25 named the ascii glyph alone: a player running
+    # --style block read that the way on is a '#' and met the dark
+    # shade. The options page has carried the pair since 1.0.0a24 and is
+    # read for it by
+    # test_the_section_says_which_marker_a_style_re_picks above, which
+    # is the reading these two borrow
+    #
+    # The pages are named rather than swept for, because '`#`' is also
+    # the save format's comment character - saving.md and save-format.md
+    # both carry it and neither draws a quest - and the two other pages
+    # that do name the door carry the pair in a form of their own: the
+    # cheat sheet names the dark shade in words under its marker table,
+    # and library.md gives the door a column of that table per style. A
+    # page added later is caught by neither, which is the cost of
+    # naming them and the reason the list is short enough to read
+    def test_the_modes_page_names_the_quest_door_both_ways(self):
+        self.quest_door_is_named_both_ways(MODES_PATH, 'docs/modes.md')
+
+    def test_the_playing_page_names_the_quest_door_both_ways(self):
+        self.quest_door_is_named_both_ways(PLAYING_PATH, 'docs/playing.md')
 
 
 if __name__ == '__main__':

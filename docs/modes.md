@@ -102,6 +102,9 @@ closed until the matching item is carried; the item is in a **box**, drawn
 `&`, somewhere in the part of the maze the player can already reach. Opening
 door one reaches the part of the maze box two is hidden in, and so on, so a
 quest maze is played for what is in it rather than only for the way out.
+Those are the `ascii` style's glyphs, as the table above says, and
+`--style block` draws the door with the dark shade `▓` instead, for the
+reason [drawing styles](options.html#drawing-styles) gives.
 
 ```bash
 python -m py_maze --mode quest --quest-stages 4

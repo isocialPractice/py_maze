@@ -30,9 +30,69 @@ written beside a working copy the roll has run in rather than into the
 repository: in a clone the entries they count are in this file's history
 rather than in a document on disk.
 
-> 34 earlier entries in `CHANGELOG-2026.md`, newest first.
+> 36 earlier entries in `CHANGELOG-2026.md`, newest first.
 
 > 1 earlier entry in `CHANGELOG-2025.md`, newest first.
+
+## [1.0.0a25] - 2026-12-13
+
+The clause saying which style draws a quest door reaches the two pages
+1.0.0a24's sweep left, and two comments in `py_maze/rendering.py` stop
+describing the eight-field style a style has not been since that version.
+Both are prose, and prose is what went stale, so the two pages are read for
+the pair of glyphs now rather than left to the next sweep.
+
+### Added
+
+- **The two pages that draw a quest in their own prose are read for both
+  door glyphs.** `test_the_section_says_which_marker_a_style_re_picks`
+  reads the options page alone, which is how the modes page and the
+  playing page went a version without the clause. `quest_section` pulls a
+  page's `## Quest Mode` section the way `section` pulls the options
+  page's Drawing Styles, and `quest_door_is_named_both_ways` reads it for
+  `DOOR_MARKER`, `BLOCK_STYLE.door` and the
+  `options.html#drawing-styles` the clause points at. The pages are named
+  rather than swept for: a backticked `#` is the save format's comment
+  character as well, so `docs/saving.md` and `docs/save-format.md` carry
+  it without drawing a quest, and the two pages that do name the door
+  carry the pair in forms of their own - `docs/CHEATSHEET.md` names the
+  dark shade in words under its marker table, and `docs/library.md` gives
+  the door a column of that table per style. A page written later is
+  caught by neither reading, which is the cost of naming them
+
+### Changed
+
+- **Two more pages say which marker a style re-picks.** 1.0.0a24's sweep
+  reached the options page, the cheat sheet and the **What Each Mode
+  Draws** section of the modes page, and left the two places that name a
+  quest door in prose of their own. The Quest Mode section of
+  `docs/playing.md` said a door is drawn `#` and reads heavier than the
+  `*` wall beside it, on a page carrying the word "style" nowhere at all;
+  the Quest Mode section of `docs/modes.md` said a door is drawn `#` with
+  no caveat, 45 lines below the caveat its own earlier section now
+  carries. A reader meeting quest mode at either place and playing
+  `--mode quest --style block` looked for a `#` that run draws as the
+  dark shade. Both sections now say those are the default style's glyphs,
+  that `--style block` draws the door with the dark shade instead, and
+  point at `options.html#drawing-styles` for the reason, the way the
+  quest paragraph of the options page already did
+
+### Fixed
+
+- **Two comments in `py_maze/rendering.py` stop describing an eight-field
+  style.** The comment above the `can_display` call in `drawable_style`
+  read "one question for the eight of them" where `''.join(style)` has
+  been twelve characters since 1.0.0a24, and that sentence is the only
+  prose saying what the single call covers - so an editor adding a
+  thirteenth field read that the join reaches eight of them. It is worded
+  off the fields instead and states no count, which is one figure fewer
+  for the next field to leave stale; the counts worth pinning are pinned
+  in `TestEveryFieldOfAStyleDraws`, which holds four literals for them.
+  The paragraph 1.0.0a24 added above `DOOR_MARKER` opened "All four of
+  the markers above" from inside the comment block that introduces three
+  of the four, so a reader sent up the file found `CHASER_MARKER` alone;
+  it names the chaser above it and the door, the box and the guide the
+  block introduces
 
 ## [1.0.0a24] - 2026-12-10
 
@@ -1931,164 +1991,3 @@ each part beside where it reaches full marks.
   so either intro going missing is reported by its own title. Headings nested
   under `## Current` and `## Complete` stay excluded, which keeps an override
   header written into the queue from being read as a road map section.
-
-## [1.0.0a3] - 2026-10-13
-
-What the new checks do not hold. Every item here is about the suite's own
-reading of the repository's documents rather than about the maze: an order the
-version check depended on and nothing enforced, two readers of `CHANGELOG.md`
-answering one question differently, a guard that passed on an empty result,
-and a heading pattern that accepted any text in brackets. Nothing a player can
-see has changed.
-
-**A check with one reader is a check that can be satisfied by nothing.**
-`road_map_prose()` was compared against `[]` by a single assertion, so an
-empty result passed it - and rewriting the thirteen road map intros as
-blockquotes, or indenting them under their headings, would have emptied it
-while the check reported zero weights and stayed green. The scheme documents
-had a second reader all along, because `scheme_prose()` coming back empty
-fails the PEP 440 check that reads the same span. The road map has one now.
-
-### Added
-
-- **The dated changelog entries are held to descending by date.** The version
-  check reads the newest entry as the first dated one in file order, which it
-  is only because Keep a Changelog writes a file newest-first, and nothing
-  held `CHANGELOG.md` to that. An entry appended at the bottom instead of the
-  top failed the version check with a message about the newest entry not being
-  the version, sending a reader after an entry that was present and misplaced;
-  two entries swapped anywhere below the first were reported by nothing at
-  all. Both are now reported by the line they are on.
-- **Every themed road map section is held to opening with a paragraph.** That
-  paragraph is the standing instruction a run reads before it writes a
-  version, and it is what the weight check reads, so a section whose intro was
-  deleted or reshaped now fails by its own title rather than by leaving the
-  weight check nothing to disagree with.
-
-### Changed
-
-- **A changelog entry heading is held to a vocabulary, not to brackets.** The
-  pattern read any bracketed text as a version, so `## [TBD]`, `## [next]` and
-  a real entry whose date was forgotten were all a third shape passing the
-  check written to catch a third shape - and a forgotten date was caught only
-  while its entry was the newest, because the version check reads the dated
-  entries alone. The shapes are named now: a version with its date, the
-  dateless `## [Unreleased]`, and `## [1.0.0 under semver]`, which is written
-  down rather than allowed by a loose pattern. A fourth label fails until
-  somebody adds it beside the three.
-- **`CHANGELOG.md` has one reader of what starts an entry.** Two disagreed on
-  `## Unreleased`, which is `## [Unreleased]` written from memory: the entry
-  reader took any `## ` line and reported it as a heading it could not read,
-  while the scheme-prose reader ended the preamble on `## [` and so did not
-  end it there - the preamble swallowed that section's body, and the weight
-  check failed on whatever the body said about a change. Two checks failed for
-  one mistake and the louder one described the wrong thing. Both now ask
-  `starts_a_changelog_entry()`.
-
-### Fixed
-
-- **A road map section may deny the three weights the way the two guides do.**
-  `test_the_road_map_weighs_no_section_as_a_version_step` read `TODO.md` a line
-  at a time, which voided the one allowance `version_weights_named()` exists to
-  make rather than narrowing it: the denial sentence both scheme documents are
-  written around wraps near the eightieth column, and neither half of a wrapped
-  `patch, minor or major` holds the run that allowance looks for. A section
-  intro saying the counter has no weight to move would have been reported as
-  naming all three. `version_weights_named_by_line()` now takes the triple off
-  the joined block first, a space to a character, so that the line structure
-  and the line number in the failure message both survive it.
-- **The version docstring's third paragraph is wrapped to its own width.**
-  Splitting it left one line at 53 characters where the rest of the paragraph
-  fills to 70, which read as a break for emphasis that was never meant. The
-  wording is unchanged.
-
-## [1.0.0a2] - 2026-10-11
-
-What the new counter left behind: the destination it climbs to was a string
-the changelog already carried, the road map still told a run to move numbers
-the counter has not got, and the one test guarding the scheme prose passed on
-the presence of a link. Nothing a player can see has changed, so this is a
-fix that touches no interface.
-
-**The counter's destination was spent.** `1.0.0a1` counts up to `1.0.0`, and
-the old scheme reached `1.0.0` on 2025-12-25. Two entries under one heading is
-confusing for a reader and invisible to a pattern, and it would have taken the
-version check with it: `assertIn` over every heading in the file was satisfied
-by the 2025 entry, so the run that finally wrote `__version__ = '1.0.0'` would
-have passed without writing the release's own entry. The 2025 entry is now
-headed `## [1.0.0 under semver]` and the check reads the newest dated entry.
-
-### Changed
-
-- **`CHANGELOG.md` heads the 2025-12-25 entry `## [1.0.0 under semver]`.**
-  It is the one entry of the old scheme that names its scheme, because it is
-  the one whose number the counter is climbing to. Nothing under the heading
-  changed; the preamble says why the heading does.
-- **`CHANGELOG.md`, `CONTRIBUTING.md`, `docs/development.md` and the
-  `py_maze/version.py` docstring say what the destination is.** All four said
-  the counter was counting up to "a first release that has not happened yet",
-  which was true and left out that the string it is counting up to was
-  already in the file. Each now says the counter climbs to the first published
-  release, and that the plain `## [1.0.0]` heading is left for it.
-- `TestVersion.test_the_changelog_documents_the_version` holds `__version__`
-  against the newest dated entry rather than against any heading in the file.
-  A run that advances the counter and forgets the entry now fails, where
-  before it matched an older heading and passed.
-- `TestVersion.test_the_documents_name_the_scheme_the_version_is_in` reads the
-  span of each document that describes the scheme - the preamble of
-  `CHANGELOG.md`, the `## The Version Number` section of the other two -
-  rather than the whole file. A scheme section renamed away or deleted is now
-  a failure, where reading the whole file meant a PEP 440 link anywhere in it
-  was enough.
-- **The thirteen road map section intros in `TODO.md` say what finishing a
-  section does to the counter.** Each one weighed its items as a patch, a
-  minor or a major version update, which is advice `1.0.0aN` has no number for
-  - and `TODO.md` is the file a run reads first, so a run finishing a gameplay
-  item was told by that section's own paragraph to move something that is not
-  there. Each now says the counter advances by one and the size of the change
-  goes in the changelog entry. The section headings and every `- From:` line
-  are untouched, so the items that name them still match word for word.
-- `CONTRIBUTING.md` shows the shape of the `## [Unreleased]` heading it sends
-  documentation and chore work to, as a fenced example, and says that it
-  carries no version and no date and folds into the next version's entry. The
-  advice was there with no shape beside it, and the file had never carried
-  such a heading, so the first run to take it would have written something the
-  repository had not seen.
-
-### Added
-
-- `test_no_scheme_document_weighs_a_change_as_a_version_step`, holding the
-  scheme prose to the absence of the version-weight vocabulary as well as to
-  the presence of the PEP 440 link. The drift the old test was written for -
-  "bump the minor for a new option", written into the guide out of habit -
-  passed it, because the link was still there. The three weights may be named
-  together, as the group the version has not got, which is the sentence both
-  guides are written around; one named on its own is the failure.
-- `test_the_road_map_weighs_no_section_as_a_version_step`, reading the prose
-  of `TODO.md`'s road map the same way. It is not one of the scheme documents
-  and does not join them - it describes no scheme and carries no link to hold
-  it to - but its intros are what a run acts on, which is where this drift
-  costs most. Only prose at the left margin is read, so the items under
-  `## Current` that quote the drift in order to describe it, and the archived
-  ones under `## Complete`, are left alone.
-- `test_the_changelog_heads_every_entry_one_of_the_two_shapes` and
-  `test_an_unreleased_heading_stands_dateless_above_the_entries`, which are
-  what make the `Unreleased` advice real: a heading written some third way is
-  reported, and an `Unreleased` heading has to be the first entry, carry no
-  date, and be the only one of its kind.
-- `changelog_entries()`, `scheme_prose()`, `version_weights_named()` and
-  `road_map_prose()` in the suite, each carrying the reading its checks depend
-  on and why it stops where it does. `scheme_prose()` reads a heading nested
-  inside a section as part of it, so a subsection titled "Bumping the minor"
-  is caught, and it skips fenced blocks: the toml example on
-  `docs/development.md` opens with the comment `# pyproject.toml`, which any
-  pattern that does not know where the fences are reads as a level 1 heading,
-  and a span ending there stopped directly above the sentence it is read for.
-
-### Removed
-
-- `SUITE_PATH` from `test_py_maze.py`. The width check moved onto
-  `past_the_width('test_py_maze.py', ...)`, which names the file relatively
-  and lets `document()` build the path, and nothing has read the constant
-  since. It sat in the block of root-file paths looking current, which is
-  where a later run reaching for the suite's own path would have found it.
