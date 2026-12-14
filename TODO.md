@@ -37,6 +37,61 @@ into a `## Complete` section at the bottom of this file.
   the other eleven matrix combinations untouched
   - From: Rendering Styles and Character Sets
 
+### Code Review Override - a third place names the quest door
+
+#### Resolve Issues
+
+- [ ] Quest Door Clause 1
+  - **Issue**: the survey the completed item was worked from counted two
+    places and there were three. `README.md:146` says "a door (`#`) stays
+    closed until you are carrying what opens it, and that is in a box
+    (`&`) somewhere behind you, with a guide (`@`) in the maze to say what
+    is next" - the quest door named by its `ascii` glyph with no caveat,
+    exactly as `docs/playing.md:211` and `docs/modes.md:100` did before
+    1.0.0a25. The page names `--style` 123 lines earlier, in the
+    **Drawing Styles** bullet at `README.md:23`, and never joins the two:
+    a reader who meets quest mode there and plays
+    `python -m py_maze --mode quest --style block` looks for a `#` the
+    run draws `▓`, which is the failure the completed item was written
+    against. `1.0.0a25`'s **Changed** entry carries the same miscount -
+    "left the two places that name a quest door in prose of their own" -
+    and `quest_door_is_named_both_ways` names `docs/modes.md` and
+    `docs/playing.md` only, so nothing in the suite reads the README for
+    the pair
+  - **Goal**: give the README's quest sentence the clause the other three
+    pages carry, in the shortest form that page can afford - the README is
+    the one document under a size check, so weigh a clause against a
+    pointer into [game modes](docs/modes.md), which the paragraph already
+    ends with and which now carries the caveat in full. Then decide
+    whether the README joins the two pages
+    `quest_door_is_named_both_ways` reads: it is not a docs page, its link
+    is `docs/modes.md` rather than `options.html#drawing-styles`, and the
+    helper asserts that anchor, so reading it needs either a second
+    helper or a pointer argument rather than a third call
+  - From: Rendering Styles and Character Sets
+
+#### Found Issues
+
+- [ ] The drawing styles charter counts three pages, the class reads five
+  - **Issue**: the class comment at `test_py_maze.py:17426` says "`--style`
+    is tabled on two pages and named on a third, and the names have to be
+    the registry's in all of them", which is no longer what the class
+    does. Five of its tests read nothing about a style's name: the three
+    `section()` readings pin the fallback wording, the legacy-writer code
+    page and `BLOCK_STYLE.door`, and 1.0.0a25 added
+    `test_the_modes_page_names_the_quest_door_both_ways` and
+    `test_the_playing_page_names_the_quest_door_both_ways`, which read
+    `docs/modes.md` and `docs/playing.md` for a glyph pair and an anchor.
+    Five files are read where the comment accounts for three, and the two
+    newest are the ones an editor would never find from it
+  - **Goal**: say what the class holds now - the option tabled and named,
+    the Drawing Styles paragraph read for what a terminal hides, and the
+    quest door read for both glyphs wherever a page draws one in prose -
+    so the list of pages read is in the comment that sits over them. The
+    drift started at 1.0.0a24, when the first reading of
+    `BLOCK_STYLE.door` joined a class about names
+  - From: Code Review Override - a third place names the quest door
+
 ## Fixes and Hardening
 
 Bug fixes and robustness improvements to the existing game. Completing an
@@ -3834,7 +3889,8 @@ None of these move the version.
     `TestEveryFieldOfAStyleDraws`, and a count worth keeping in prose here
     is a count worth pinning there
   - From: Rendering Styles and Character Sets
-- [x] Two places still name a quest door `#` with nothing beside it
+- [x] **Quest Door Clause**: Two places still name a quest door `#` with
+  nothing beside it
   - **Issue**: `1.0.0a24`'s **Changed** entry says "Three pages say which
     marker a style re-picks", and that sweep reached the options page, the
     cheat sheet and the "What Each Mode Draws" section of the modes page.
