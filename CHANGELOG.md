@@ -30,9 +30,61 @@ written beside a working copy the roll has run in rather than into the
 repository: in a clone the entries they count are in this file's history
 rather than in a document on disk.
 
-> 36 earlier entries in `CHANGELOG-2026.md`, newest first.
+> 37 earlier entries in `CHANGELOG-2026.md`, newest first.
 
 > 1 earlier entry in `CHANGELOG-2025.md`, newest first.
+
+## [1.0.0a26] - 2026-12-15
+
+The third place a quest door is named in prose is the README, which
+1.0.0a25's survey counted two of and left out, and the comment over the
+pages that are read for it stops counting three where five are opened. The
+README names the dark shade beside the `#` now, in the shortest form the one
+document under a size check can carry, and the suite reads it for the pair
+through the helper the two docs pages already go through.
+
+### Added
+
+- **The README's How to Play section is read for both door glyphs.**
+  `quest_door_is_named_both_ways` took a page's path and name and asserted
+  `options.html#drawing-styles` on every call, which is the anchor a docs
+  page links rather than anything the README carries: its quest paragraph
+  ends at [game modes](docs/modes.md), and it draws a quest under
+  `## [How to Play](docs/playing.md)` rather than in a `## Quest Mode`
+  section of its own. The pointer and the heading are arguments now, both
+  defaulting to what the two docs pages pass, so the third reading is
+  `test_the_readme_names_the_quest_door_both_ways` and three lines rather
+  than a second helper. Stripped of the clause below, it fails on the dark
+  shade in the section it pulls
+
+### Changed
+
+- **The README names the quest door both ways.** The page said a door
+  (`#`) stays closed until you are carrying what opens it, with no caveat
+  and nothing joining it to the **Drawing Styles** bullet 123 lines above,
+  so a reader who met quest mode there and played
+  `python -m py_maze --mode quest --style block` looked for a `#` that run
+  draws `▓` - the failure 1.0.0a25 fixed on `docs/modes.md` and
+  `docs/playing.md`, in a version whose own entry reports reaching "the two
+  places that name a quest door in prose of their own" where there were
+  three. It is a parenthetical rather than the clause those pages carry,
+  because the README is the one document under a size check and the
+  paragraph already ends at [game modes](docs/modes.md), which carries the
+  reason in full
+
+### Fixed
+
+- **The drawing styles charter names the five pages the class reads.** The
+  comment over `TestDrawingStylesDocumented` said `--style` "is tabled on
+  two pages and named on a third, and the names have to be the registry's
+  in all of them", which stopped being what the class does at 1.0.0a24,
+  when the first reading of `BLOCK_STYLE.door` joined a class about names.
+  Five of its tests read nothing about a style's name: three read the
+  Drawing Styles paragraph for the silent fallback, the legacy writer's
+  code page and the block door, and 1.0.0a25 added the two quest-door
+  readings an editor would never have found from that sentence. It gives
+  the three readings the class holds now, and names the pages each one
+  opens
 
 ## [1.0.0a25] - 2026-12-13
 
@@ -1885,109 +1937,3 @@ the phrase read as a measurement.
   number, and it was the only place in the repository naming the wrong one,
   so a caller written off it would have floored the share where the line
   rounds it.
-
-## [1.0.0a4] - 2026-10-15
-
-Reading a maze rather than carving one. `--stats` already said what a maze was
-made of and how long the way through it was; it now also says how much of the
-maze that way misses, how many dead ends a braid opened, and how hard the
-whole thing reads. The same numbers go into the JSON document under a `stats`
-key, so a script reads them instead of parsing printed lines, and
-`docs/analysis.md` is the page that explains each one.
-
-**The share is the number that separates two mazes the others call equal.** A
-maze that is one long winding corridor and a maze of the same size that is
-mostly branches can carry the same dead ends, the same junctions and the same
-route length: nothing py_maze measured could tell them apart. The share of the
-open cells the solution stands on can, and it is the measurement the
-difficulty score leans on hardest.
-
-**The difficulty score is published as what it is made of rather than as a
-number to trust.** Three shares, each worth exactly as much as the other two,
-because nothing here knows which of them a given player finds hard. The three
-carvers land between roughly 20 and 65, so a score is read against another
-maze rather than against the whole of 0 to 100, and `docs/analysis.md` tables
-each part beside where it reaches full marks.
-
-### Added
-
-- **`--stats` reports the share of the maze the solution walks through.**
-  `solution_share` is the cells the route stands on over every cell the player
-  could stand on, counted in cells because the maze it is a share of is
-  counted in cells. It is held as the exact share a script can compare, from 0
-  to 1 - the vocabulary `--braid` already reads a share in - and printed as a
-  whole percent for a player, so `0.4794520547945205` prints as `48%`. A maze
-  with no way through reports the word `none`, as its solution already does.
-  `py_maze.solution_share(path, open_count)` is the reader on its own.
-- **`--stats` reports a difficulty score out of 100.** `difficulty` averages
-  three shares named by `py_maze.DIFFICULTY_PARTS`: **wrong turns**, how much
-  of the maze is off the shortest route; **decisions**, junctions per open
-  cell over the `JUNCTION_CEILING` of `0.2` and capped there; and **corners**,
-  the turns the route makes over the steps it takes, a turn being where one
-  straight run meets the next. A maze of one long corridor scores nothing on
-  wrong turns and nothing on corners however long it is. The ceiling is above
-  anything the three carvers reach - about `0.14` at their busiest, which the
-  suite now reads back rather than asserting in prose - so the cap is there
-  for a braided maze turned into a network. `py_maze.difficulty_score()` is
-  the reader on its own, and a maze with no way through scores `none` rather
-  than nought, two of the three parts being read off the route.
-- **A braided run says how many dead ends were opened, beside how many are
-  left.** `--braid 0.25 --stats` now prints an `opened` tally next to its
-  `dead ends` tally, and the two add back up to what the carver made, so
-  either can be recovered from the other. This is the one measurement a grid
-  cannot be asked for: a braided maze looks exactly like a maze carved that
-  way, so the count is taken before the braid and handed to `maze_stats` as
-  `dead_ends_before`. A run that braided nothing prints no tally at all,
-  rather than a nought that would read as a braid that opened none, and
-  neither does a loaded maze, `--braid` not applying to one.
-- **`--format json` carries the measurements under a `stats` key.** A document
-  run prints no tally lines, a document with text in front of it being no
-  longer a document, so `--stats --format json` puts the same numbers in the
-  document instead and a script reads them rather than parsing the printed
-  lines. `--save FILE --format json` records the key the same way; the picture
-  a text save draws has no room for it, which is the reason it has no room for
-  a solution either. The key is absent rather than `null` until `--stats` asks
-  for it: every key but `grid` is optional, and an absent one says the run
-  never measured the maze, which is a different claim from a maze that
-  measured nothing.
-- **`docs/analysis.md` is the page a reader of the measurements lands on.** It
-  sets out what each number says about the maze, tables the three parts of the
-  difficulty score beside where each reaches full marks, and shows the `stats`
-  key a script reads. It is on the site menu under **Using py_maze** and in
-  the README's documentation table, and the suite reads every number it prints
-  back against the run that prints it.
-
-### Changed
-
-- **`--stats` prints three tallies it did not print before.** The second line
-  carries `solution share` and `difficulty` after `solution`, and the first
-  carries `opened` between `dead ends` and `junctions` on a run that braided.
-  Both lines still stay inside eighty columns, which the suite now reads for
-  the braided run as well as the plain one. Anything parsing those lines by
-  position will see more than it did; the `stats` key is there so that nothing
-  has to.
-- **`py_maze.build_maze()` hands back four values rather than three.**
-  `(grid, collectibles, seed, dead_ends_before)`, the last being the count
-  `maze_stats` needs to report a braid, and `None` for every loaded maze and
-  every run that asked for no braid. The dead-end count has to be taken while
-  the maze still has it, and `build_maze` is where the braid happens, so it is
-  the only place that can carry the number out.
-- **`py_maze.save_json()` and `py_maze.write_save()` take a `stats`
-  argument.** Last in both signatures, defaulting to `None`, so every
-  positional call that worked before still works. Only the JSON form records
-  it.
-
-### Fixed
-
-- **A road map section could borrow the paragraph of a subsection it keeps.**
-  `road_map_sections()` grouped prose by level 2 heading alone, so every prose
-  line down to the next level 2 heading counted toward the section that
-  opened the span - the intro of a `###` subsection under it included. The
-  section `Gameplay Enhancements` keeps `New Game Modes`, so deleting the
-  paragraph that opens the section left the subsection's intro answering for
-  both, and the check added in 1.0.0a3 stayed green on exactly the edit it is
-  named for. A subsection is now read as a section of its own and owes a
-  paragraph of its own, which is what each one was already written to carry,
-  so either intro going missing is reported by its own title. Headings nested
-  under `## Current` and `## Complete` stay excluded, which keeps an override
-  header written into the queue from being read as a road map section.

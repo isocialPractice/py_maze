@@ -17423,8 +17423,26 @@ class TestStyleOption(MainRunner, unittest.TestCase):
 
 
 class TestDrawingStylesDocumented(unittest.TestCase):
-    # --style is tabled on two pages and named on a third, and the
-    # names have to be the registry's in all of them
+    # five pages are read here, for three readings, and the readings
+    # are what the class is:
+    #
+    # - the option tabled and named, with the names the registry's
+    #   wherever they appear: docs/options.md and docs/CHEATSHEET.md
+    #   table --style and every style in it, and README.md sends a
+    #   reader to the option
+    # - the Drawing Styles paragraph of docs/options.md read for what
+    #   a terminal hides: the fallback that fires without a word, the
+    #   characters a save is written with, the code page the legacy
+    #   stdio writer reads, and the door the block style re-picks
+    # - the quest door read for both of its glyphs wherever a page
+    #   draws one in prose: docs/modes.md, docs/playing.md and the How
+    #   to Play section of README.md
+    #
+    # The comment here counted two tabled pages and a third that names
+    # the option, and had done since 1.0.0a24 put the first reading of
+    # BLOCK_STYLE.door into a class about names: five files were read
+    # where three were accounted for, and the two readings an editor
+    # would never have found from it were the newest ones
 
     def section(self):
         # the Drawing Styles section of the options page, its wrap
@@ -17503,43 +17521,62 @@ class TestDrawingStylesDocumented(unittest.TestCase):
     def test_the_readme_sends_a_reader_to_the_option(self):
         self.assertIn('`--style`', read_project_file(README_PATH))
 
-    def quest_section(self, path, name):
-        # the Quest Mode section of a page that draws a quest in prose,
-        # its wrap closed up so the prose is read as the sentences it is
+    def quest_section(self, path, name, heading='## Quest Mode'):
+        # the section of a page that draws a quest in prose, its wrap
+        # closed up so the prose is read as the sentences it is. The
+        # heading is an argument because the README draws its quest
+        # under a heading of its own rather than in a Quest Mode
+        # section
         #
         # Args:
         #     path: The page's absolute path
         #     name: The page's name, for a failure to read by
+        #     heading: The heading the quest prose sits under
         #
         # Returns:
         #     str: The section, as one line
 
-        found = re.search(r'\n## Quest Mode\n(.*?)(?=\n## |\Z)',
+        found = re.search(r'\n%s\n(.*?)(?=\n## |\Z)' % re.escape(heading),
                           read_project_file(path), re.DOTALL)
-        self.assertIsNotNone(found, '%s has no Quest Mode section' % name)
+        self.assertIsNotNone(found,
+                             '%s has no %s section' % (name, heading))
         return ' '.join(found.group(1).split())
 
-    def quest_door_is_named_both_ways(self, path, name):
+    def quest_door_is_named_both_ways(self, path, name,
+                                      pointer='options.html#drawing-styles',
+                                      heading='## Quest Mode'):
         # one page's quest prose, read for the pair of door glyphs and
-        # the section that says why there are two of them
+        # for the pointer at what says why there are two of them. The
+        # pointer is an argument because a docs page links the options
+        # page's anchor and the README links the page
         #
         # Args:
         #     path: The page's absolute path
         #     name: The page's name, for a failure to read by
+        #     pointer: The link carrying the reason for the pair
+        #     heading: The heading the quest prose sits under
 
-        said = self.quest_section(path, name)
+        said = self.quest_section(path, name, heading)
 
         self.assertIn('`%s`' % py_maze.DOOR_MARKER, said)
         self.assertIn('`%s`' % py_maze.BLOCK_STYLE.door, said)
-        self.assertIn('options.html#drawing-styles', said)
+        self.assertIn(pointer, said)
 
-    # the two pages below name the door in their own quest prose, and
-    # until 1.0.0a25 named the ascii glyph alone: a player running
-    # --style block read that the way on is a '#' and met the dark
-    # shade. The options page has carried the pair since 1.0.0a24 and is
-    # read for it by
+    # the three pages below name the door in their own quest prose,
+    # and each named the ascii glyph alone until the version that
+    # joined it: a player running --style block read that the way on is
+    # a '#' and met the dark shade. The two docs pages were corrected
+    # in 1.0.0a25, whose own survey counted two such places where there
+    # were three, and the README in 1.0.0a26. The options page has
+    # carried the pair since 1.0.0a24 and is read for it by
     # test_the_section_says_which_marker_a_style_re_picks above, which
-    # is the reading these two borrow
+    # is the reading these three borrow
+    #
+    # The README is read through the same helper under two arguments
+    # rather than through a helper of its own: it draws its quest under
+    # ## [How to Play] rather than in a Quest Mode section, and it
+    # points at docs/modes.md rather than at the options page's anchor,
+    # because that is the page its reader is sent to for the reason
     #
     # The pages are named rather than swept for, because '`#`' is also
     # the save format's comment character - saving.md and save-format.md
@@ -17554,6 +17591,11 @@ class TestDrawingStylesDocumented(unittest.TestCase):
 
     def test_the_playing_page_names_the_quest_door_both_ways(self):
         self.quest_door_is_named_both_ways(PLAYING_PATH, 'docs/playing.md')
+
+    def test_the_readme_names_the_quest_door_both_ways(self):
+        self.quest_door_is_named_both_ways(
+            README_PATH, 'README.md', pointer='docs/modes.md',
+            heading='## [How to Play](docs/playing.md)')
 
 
 if __name__ == '__main__':
