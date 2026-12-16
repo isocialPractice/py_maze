@@ -37,6 +37,43 @@ into a `## Complete` section at the bottom of this file.
   the other eleven matrix combinations untouched
   - From: Rendering Styles and Character Sets
 
+### Code Review Override - the named-page list has no check of its own
+
+#### Found Issues
+
+- [ ] Nothing in the suite reports a page the quest-door list has missed
+  - **Issue**: `TestDrawingStylesDocumented` reads the quest door's pair of
+    glyphs on three pages named by hand in the test file -
+    `test_the_modes_page_names_the_quest_door_both_ways`,
+    `test_the_playing_page_names_the_quest_door_both_ways` and
+    `test_the_readme_names_the_quest_door_both_ways` at
+    `test_py_maze.py:17589-17598`. Nothing compares that list against the
+    pages that actually draw a quest door in prose, so a page the list
+    leaves out is green rather than failing. That has now happened three
+    releases running: 1.0.0a24's sweep left `docs/modes.md` and
+    `docs/playing.md`, 1.0.0a25 reached those two and left `README.md`,
+    and 1.0.0a26 reached the README. Every one of the three gaps was found
+    by a code review reading the pages, and none by the suite, so a fourth
+    - a docs page added later that draws a quest in prose, or
+    `docs/CHEATSHEET.md` or `docs/library.md` changing the form it carries
+    the pair in - is caught by nothing. The comment over those tests names
+    this as the cost of naming the pages; what it does not say is that the
+    cost is paid silently
+  - **Goal**: give the list a check of its own, so an omission fails
+    rather than passes. Derive the set of pages under `docs/` plus
+    `README.md` whose prose draws a quest door and assert it equals the
+    named list. A bare `` `#` `` sweep is already ruled out and the reason
+    is in that comment - `docs/saving.md` and `docs/save-format.md` carry
+    the backticked hash as the save format's comment character without
+    drawing a quest - so the signal has to be narrower: a backticked
+    `DOOR_MARKER` in a section that also carries `box` or `quest`, with
+    the two save pages and the two table pages named as known exceptions
+    rather than as the whole list. Where no derivation reads cleanly
+    enough to hold, pin the exception list instead and say in the comment
+    that it is a list, so a page added later is at least an assertion
+    somebody has to look at rather than a release nobody notices
+  - From: Code Review Override - the named-page list has no check of its own
+
 ## Fixes and Hardening
 
 Bug fixes and robustness improvements to the existing game. Completing an

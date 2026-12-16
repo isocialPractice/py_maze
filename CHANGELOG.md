@@ -79,12 +79,12 @@ through the helper the two docs pages already go through.
   two pages and named on a third, and the names have to be the registry's
   in all of them", which stopped being what the class does at 1.0.0a24,
   when the first reading of `BLOCK_STYLE.door` joined a class about names.
-  Five of its tests read nothing about a style's name: three read the
+  Six of its tests read nothing about a style's name: three read the
   Drawing Styles paragraph for the silent fallback, the legacy writer's
-  code page and the block door, and 1.0.0a25 added the two quest-door
-  readings an editor would never have found from that sentence. It gives
-  the three readings the class holds now, and names the pages each one
-  opens
+  code page and the block door, and three read the quest door - the two
+  1.0.0a25 added and the README's above - none of which an editor would
+  have found from that sentence. It gives the three readings the class
+  holds now, and names the pages each one opens
 
 ## [1.0.0a25] - 2026-12-13
 
