@@ -17423,8 +17423,8 @@ class TestStyleOption(MainRunner, unittest.TestCase):
 
 
 class TestDrawingStylesDocumented(unittest.TestCase):
-    # five pages are read here, for three readings, and the readings
-    # are what the class is:
+    # every page of the site is opened here, for four readings, and the
+    # readings are what the class is:
     #
     # - the option tabled and named, with the names the registry's
     #   wherever they appear: docs/options.md and docs/CHEATSHEET.md
@@ -17437,12 +17437,17 @@ class TestDrawingStylesDocumented(unittest.TestCase):
     # - the quest door read for both of its glyphs wherever a page
     #   draws one in prose: docs/modes.md, docs/playing.md and the How
     #   to Play section of README.md
+    # - that list held against every page naming the door at all, so a
+    #   page the list leaves out is an omission the suite reports
+    #   rather than one a reader happens to find
     #
     # The comment here counted two tabled pages and a third that names
     # the option, and had done since 1.0.0a24 put the first reading of
     # BLOCK_STYLE.door into a class about names: five files were read
     # where three were accounted for, and the two readings an editor
-    # would never have found from it were the newest ones
+    # would never have found from it were the newest ones. The fourth
+    # is why no count opens this comment any more - the sweep reads
+    # whatever docs/ holds, so there is no figure to keep in step
 
     def section(self):
         # the Drawing Styles section of the options page, its wrap
@@ -17583,9 +17588,11 @@ class TestDrawingStylesDocumented(unittest.TestCase):
     # both carry it and neither draws a quest - and the two other pages
     # that do name the door carry the pair in a form of their own: the
     # cheat sheet names the dark shade in words under its marker table,
-    # and library.md gives the door a column of that table per style. A
-    # page added later is caught by neither, which is the cost of
-    # naming them and the reason the list is short enough to read
+    # and library.md gives the door a column of that table per style.
+    # Naming them cost a page a release for three releases running, and
+    # a reader found every one of the three, so the list is held
+    # against the pages that name a door by the reading below rather
+    # than taken on trust
     def test_the_modes_page_names_the_quest_door_both_ways(self):
         self.quest_door_is_named_both_ways(MODES_PATH, 'docs/modes.md')
 
@@ -17596,6 +17603,90 @@ class TestDrawingStylesDocumented(unittest.TestCase):
         self.quest_door_is_named_both_ways(
             README_PATH, 'README.md', pointer='docs/modes.md',
             heading='## [How to Play](docs/playing.md)')
+
+    # the three readings above are a list, and until this reading
+    # existed the list was asserted against nothing: 1.0.0a24's sweep
+    # left docs/modes.md and docs/playing.md, 1.0.0a25 reached those two
+    # and left README.md, and 1.0.0a26 reached the README. Three
+    # releases, three pages, and a code review reading the pages found
+    # each of them, because an omission from a list of names is the one
+    # fault a list of names cannot report
+    #
+    # The three sets below are every page that names the door, split by
+    # what reads it, and the test under them says so: the pages read
+    # above, the page read by test_the_section_says_which_marker_a_style
+    # _re_picks, and the pages carrying the marker for a reason of their
+    # own. A page added later falls into none of the three and fails,
+    # and so does a page that stops naming the door while its name
+    # stays in a set here
+    #
+    # That the third set is a list is the compromise and is written
+    # down rather than hidden. A derivation narrow enough to tell a
+    # marker table from a sentence would have to read the table, which
+    # is a longer reader than the four names it would save
+    QUEST_DOOR_PAGES = frozenset(['README.md', 'docs/modes.md',
+                                  'docs/playing.md'])
+
+    # the options page carries the pair in its Drawing Styles paragraph
+    # and has since 1.0.0a24, where the reading the three above borrow
+    # already holds it
+    QUEST_DOOR_READ_ABOVE = frozenset(['docs/options.md'])
+
+    # the save format's comment character is a backticked '#' as well,
+    # on both save pages, and the two marker tables give the door a
+    # column or a word rather than a sentence. None of the four draws a
+    # quest door in prose, so none of them owes the pair
+    QUEST_DOOR_TABLED_OR_A_COMMENT = frozenset(['docs/CHEATSHEET.md',
+                                                'docs/library.md',
+                                                'docs/save-format.md',
+                                                'docs/saving.md'])
+
+    def pages_naming_the_door(self):
+        # every page of the site, and the README, carrying the ascii
+        # door marker in a section that is also about a quest or a
+        # style
+        #
+        # The second half is what keeps this from answering the whole
+        # site: '#' is a heading, a wall and a comment character, so
+        # the marker is read for backticked, and a backticked '#' alone
+        # still finds a save page's comment line and the fence above a
+        # maze. A section about a box or a quest is the narrowest
+        # reading that finds all three pages above, and it finds the
+        # four exceptions too, which is why they are named
+        #
+        # A section is a level 2 heading and what follows it, which is
+        # what the quest readings above open, with whatever stands
+        # above the first heading counted as one: docs/saving.md names
+        # its door there
+        #
+        # Returns:
+        #     set: Their paths from the repository root, with '/'
+        #     between the folder and the name on every platform
+
+        pages = ['README.md'] + ['docs/%s' % name
+                                 for name in published_pages()]
+        found = set()
+        for page in pages:
+            text = read_project_file(os.path.join(PROJECT_ROOT,
+                                                  *page.split('/')))
+            for section in re.split(r'(?m)^## ', text):
+                said = ' '.join(section.split()).lower()
+                if '`%s`' % py_maze.DOOR_MARKER not in said:
+                    continue
+                if 'quest' in said or 'box' in said:
+                    found.add(page)
+                    break
+
+        return found
+
+    def test_every_page_naming_the_door_is_read_or_accounted_for(self):
+        self.assertEqual(
+            self.pages_naming_the_door(),
+            set(self.QUEST_DOOR_PAGES | self.QUEST_DOOR_READ_ABOVE
+                | self.QUEST_DOOR_TABLED_OR_A_COMMENT),
+            'a page naming the quest door is read for both of its '
+            'glyphs above, or named in one of the two sets saying why '
+            'it is not')
 
 
 if __name__ == '__main__':
