@@ -37,6 +37,76 @@ into a `## Complete` section at the bottom of this file.
   the other eleven matrix combinations untouched
   - From: Rendering Styles and Character Sets
 
+### Code Review Override - the named-page sweep's comment and its fences
+
+#### Resolve Issues
+
+- [ ] Named Page Sweep 1: the comment over the sweep credits the word half
+  of the gate with narrowing it does not do
+  - **Issue**: `pages_naming_the_door` at `test_py_maze.py:17644-17680`
+    gates a section on a backticked `DOOR_MARKER` *and* `quest` or `box`,
+    and the comment at lines 17645-17655 says the word half is "what keeps
+    this from answering the whole site" and that "a section about a box or
+    a quest is the narrowest reading that finds all three pages above".
+    Measured against `docs/` as it stands, neither claim holds. The sweep
+    opens 17 pages; the backticked marker alone takes that to the same 8
+    the gate returns, and dropping the word test entirely returns those
+    same 8, so the word half excludes nothing. `quest` on its own also
+    returns all 8 - the three read above and the four exceptions - so
+    `box` is not needed for anything the comment credits it with and
+    `box or quest` is strictly wider than the narrowest reading that
+    works. The opening line is wrong in a second way: it says the section
+    must be "about a quest or a style", and no reading tests for `style` -
+    an editor who greps the gate for that word finds nothing. The reason
+    this is worth a run is the fault this class keeps coming back with:
+    1.0.0a24, 1.0.0a25 and 1.0.0a26 each shipped a comment here that
+    described a class it had stopped describing, and 1.0.0a27 was the
+    release that removed two of them
+  - **Goal**: make the comment true rather than differently wrong. Say what
+    each half of the gate actually does - the backtick is what takes the
+    sweep from every page to the eight that name the door, and the word
+    test excludes none of them today and is a guard against a page added
+    later that carries a backticked `#` in a section about neither - and
+    drop "narrowest" or name the page that makes it narrowest. Then settle
+    `box`: either name a section it is needed for, or drop it and read for
+    `quest` alone, which returns the same set. Correct the opening line to
+    name the words the code reads, so it agrees with the paragraph under
+    it. Do not restate a count of pages or sections anywhere in it; that
+    is the figure 1.0.0a27 removed on purpose
+  - From: Code Review Override - the named-page list has no check of its own
+- [ ] Named Page Sweep 2: the sweep reads fenced content as prose, so a
+  fenced heading can hide the omission it was added to catch
+  - **Issue**: `pages_naming_the_door` splits a page with
+    `re.split(r'(?m)^## ', text)` and searches the pieces as prose, with no
+    use of `fenced_lines` at `test_py_maze.py:318`. Every other document
+    reader in this file goes the other way: `changelog_entries` at line 530
+    skips fenced lines so a `## [Unreleased]` shown as an example is not an
+    entry, and the comment at lines 600-608 records that reading the fences
+    on one side only was worse than reading them on neither, because "the
+    fenced `## ` heading was skipped, so it opened" a section. Nothing
+    under `docs/` fences a `## ` line or a backticked `#` today - all 17
+    pages were scanned - so the suite is green, which is exactly why this
+    is queued rather than fixed. A page added later that draws a quest door
+    in prose and carries a fenced example with a `## ` line in the same
+    section is split by that regex, and the marker can land in one piece
+    with `quest` and `box` in the other; the page is then absent from the
+    derived set, the set equality still holds, and the omission
+    `test_every_page_naming_the_door_is_read_or_accounted_for` exists to
+    report passes silently - the one failure this test was added to end.
+    The method also takes no argument, so unlike `changelog_entries(path)`
+    there is no way to pin the reading without editing a real page
+  - **Goal**: build the sections from the lines `fenced_lines` reports as
+    outside a fence, the way `changelog_entries` does, so a fenced `## `
+    cannot split a section and fenced content can supply neither the marker
+    nor the words. Give the method a parameter for the pages or the root it
+    reads, defaulting to this repository, so the fenced reading can be
+    pinned with a synthetic page written by the test rather than by
+    changing something under `docs/` - the pattern `changelog_entries`
+    already uses for this - and add that test. Say in the comment that the
+    fences are read, since the sentence about `#` being a heading, a wall
+    and a comment character is where a reader will look for it
+  - From: Code Review Override - the named-page list has no check of its own
+
 ## Fixes and Hardening
 
 Bug fixes and robustness improvements to the existing game. Completing an
@@ -3905,7 +3975,8 @@ None of these move the version.
     drift started at 1.0.0a24, when the first reading of
     `BLOCK_STYLE.door` joined a class about names
   - From: Code Review Override - a third place names the quest door
-- [x] Nothing in the suite reports a page the quest-door list has missed
+- [x] **Named Page Sweep**: Nothing in the suite reports a page the
+  quest-door list has missed
   - **Issue**: `TestDrawingStylesDocumented` reads the quest door's pair of
     glyphs on three pages named by hand in the test file -
     `test_the_modes_page_names_the_quest_door_both_ways`,
