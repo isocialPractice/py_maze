@@ -30,9 +30,102 @@ written beside a working copy the roll has run in rather than into the
 repository: in a clone the entries they count are in this file's history
 rather than in a document on disk.
 
-> 38 earlier entries in `CHANGELOG-2026.md`, newest first.
+> 39 earlier entries in `CHANGELOG-2026.md`, newest first.
 
 > 1 earlier entry in `CHANGELOG-2025.md`, newest first.
+
+## [1.0.0a28] - 2026-12-19
+
+The sweep that holds the named-page list to account read its pages as
+prose, so a fenced `## ` heading could split the section it was looking in
+and fenced content could fill one. The first of those hides the omission
+the sweep exists to report: a page drawing a quest door in prose, with a
+fenced example in the same section, is split so that the marker lands in
+one piece and the words in the other, the page is absent from the derived
+set, the set equality still holds, and the suite passes. Nothing under
+`docs/` fences a `## ` line or a backticked `#` today, which is why this
+was queued from a reading rather than from a failure.
+
+The second half of the release was not queued at all. Archiving this run's
+items rolled the `1.0.0a6` entry out of this file, and three readings
+anchored on that entry read this file alone - so a roll the tool makes on
+its own turned a green suite red, and would have done so in a clone where
+the rolled file is not even on disk. The changelog is read across its
+rolled files now, and a claim whose entry has gone somewhere a checkout
+does not hold is skipped with that file named rather than failed.
+
+### Added
+
+- **How the sweep reads a page is pinned on pages a test writes.**
+  `test_a_fenced_example_neither_splits_a_section_nor_fills_one` writes a
+  page whose quest prose carries a fenced heading, and a page whose only
+  backticked `#` and only `quest` stand inside a fence, and asserts the
+  first is found and the second is not. Read as prose the sweep answers
+  that backwards on both: it misses the page that draws a door and finds
+  the page that only shows a reader how one is written. This repository's
+  own pages show neither half, the way `CHANGELOG.md` carries no fence and
+  leaves `changelog_entries`'s fenced reading visible only in the
+  changelog written for it
+- **`pages_naming_the_door` takes the checkout and the pages to read**,
+  defaulting to this repository, which is what lets the reading be pinned
+  without writing a fence into a published page. `changelog_entries(path)`
+  already took its path for that reason
+- **The changelog is readable across the files its roll has moved entries
+  into.** `changelog_history` reads `CHANGELOG.md` and every
+  `CHANGELOG-<year>.md` named in it that is on disk, in the order the
+  entries were written, so an entry older than the roll's window is still
+  an entry. `rolled_changelogs` names them, off the `> N earlier entries
+  in ...` lines the roll writes, and answers in two lists: the files that
+  are there and the ones that are not. In a clone that second list is all
+  of them, since `.gitignore` keeps them out of the repository, and a
+  reading can then say an entry was out of reach rather than report it
+  missing
+
+### Changed
+
+- **The sweep reads the fences rather than searching through them.** It
+  builds a page's sections from the lines `fenced_lines` reports as
+  outside a fence, so a fenced `## ` opens no section and fenced content
+  supplies neither the marker nor the word. Every other document reader in
+  the suite already went that way, and the comment over
+  `changelog_statements` records that reading the fences on one side only
+  was worse than reading them on neither
+- **The word half of the gate reads for `quest` alone.** `box` was in it
+  as well, and no section needs the word: reading for `quest` by itself
+  returns the pages `quest` or `box` returned
+
+### Fixed
+
+- **The comment over the sweep no longer credits the word half of its gate
+  with narrowing it does not do.** It said the word test "keeps this from
+  answering the whole site" and that "a section about a box or a quest is
+  the narrowest reading that finds all three pages above". The backticked
+  marker is what narrows the sweep: alone it returns the same pages the
+  gate returned, so dropping the word test entirely changes nothing the
+  sweep answers today, and the test is a guard against a page added later
+  that writes a backticked `#` in a section about neither. The opening
+  line was wrong in a second way - it said the section must be about "a
+  quest or a style", and no reading tests for `style`, so an editor
+  grepping the gate for that word found nothing. It names the word the
+  code reads instead, and says that the fences are read, which is the
+  sentence a reader meets first
+- **The drawing styles charter accounts for the test that opens no page.**
+  It opens "every page of the site is opened here, for four readings", and
+  the reading added above opens two pages a test wrote and none of the
+  site's. The four readings are still the four, and the charter now says
+  which test stands outside them and why
+- **A reading anchored on an entry the roll has moved reaches it again,
+  and says so where it cannot.** This run's archive rolled the `1.0.0a6`
+  entry into `CHANGELOG-2026.md`, and the three readings anchored on it
+  read `CHANGELOG.md` alone: one raised `KeyError`, one found the pair
+  stated by no entry, and the third named `1.0.0a12` as the entry that
+  records a change `1.0.0a6` records - which is the one failure mode
+  `settling_entry` exists to prevent, an entry that only restates a
+  pairing answering for it. All three read the history now, and skip with
+  the file named where the roll has put the entry somewhere this checkout
+  does not hold. `claim_out_of_reach` is the one reader of that, and it
+  only answers where every version a claim credits has gone, so a comment
+  crediting a version that never existed still fails as it did
 
 ## [1.0.0a27] - 2026-12-17
 
@@ -1771,122 +1864,3 @@ frame that fits is returned untouched.
   `docs/modes.md` saying why the mark is the heavier one
 - `KNOWN_BUGS.md` records what was left of the line count after 1.0.0a6 and
   what the five sites now measure
-
-## [1.0.0a6] - 2026-10-19
-
-A play screen measured in the rows a console actually gives it. A frame is a
-list of lines; a console wraps a line longer than it is wide onto the row
-below, so eighteen lines can stand nineteen rows tall - and the fitting that
-cut the frame to the screen counted lines. On an 80 column console, where
-the quest controls line ran to 88 characters, the frame was handed a screen
-it was a row too tall for and the write of its last line scrolled the
-buffer: `start` went off the top before a key had been pressed, and it
-stayed off for the whole game.
-
-**The maze window pays for the wrap, the way it already pays for an
-ending.** `frame_height` reports the rows a frame occupies rather than the
-lines it holds, and `fit_frame` cuts against that. A frame whose foot wraps
-gives up one row of maze to carry it, which is the choice `fit_frame` was
-already making for every other row the screen could not spare. Nothing
-scrolls, and the start marker keeps the first row of the screen.
-
-**The doubt about where the rows are is carried one frame further than the
-wrap.** The rows that moved belong to the frame already on screen, and the
-frame replacing it cannot tell from its own lines: the guide's answer is 104
-characters and the controls line that takes its row back is 79, so at 100
-columns the answer wrapped and its replacement did not. What that left was
-two tallies, one stale and frozen, and the guide's answer stranded on the
-blank spacer's row - the spacer never changes, so the redraw never wrote it
-and never cleared it, and asking again repaired none of it. A frame
-following a wrapping one is now drawn whole as well.
-
-The fault predates quest mode. The plain game lost the marker at 60 columns
-for the same reason and by the same mechanism, its controls line being 66
-characters. What 1.0.0a5 changed was the reach of it, from a console
-narrower than 67 columns to the standard one.
-
-### Added
-
-- `frame_height(lines, size)`, the rows a frame occupies on a terminal,
-  counting a wrapped line as the rows it is carried onto and a frame with no
-  terminal behind it as the lines it holds. `fit_frame` measures against it
-  now, and it is public because a caller drawing its own frames needs the
-  same answer
-- `content_seed(given, recorded)`, the rule that settles which seed governs
-  what a mode lays into a loaded maze: the seed the run named, else the seed
-  the save file records, else `None` for the fresh randomness a seedless
-  picture gets
-- A `.gitattributes` naming one line ending for the whole repository,
-  `* text=auto eol=lf`, with `docs/development.md` saying which ending the
-  repository keeps and why
-
-### Changed
-
-- **`QUEST_CONTROLS_LINE` is 79 characters rather than 88**, naming its keys
-  without the word "Press" that the three quoted keys make obvious. At 88 it
-  wrapped the standard 80 column console, and a wrapped foot is a maze row
-  the frame has to give up, so a quest played at 80 columns showed one row
-  less of maze than a plain game did
-
-### Fixed
-
-- **A play screen was fitted by its line count and drawn in screen rows.**
-  On a console whose rows the frame exactly filled, a foot that wrapped took
-  the screen up a row as it went out and the start marker went with it: gone
-  from the first frame at 80 by 18 in quest mode, and from the first guide
-  answer at 100 by 18. At 80 by 19, with one row to spare, nothing moved.
-  `fit_frame` gives up a maze row for every row a wrap needs now
-- **The frame after a wrapping one was repaired a changed line at a time.**
-  Only the lines that differed went out, onto rows that had all moved up by
-  one, which is what left a quest screen holding two tallies and a stranded
-  guide answer that asking again would not clear
-- **A quest laid into a loaded maze had no seed to come from.** `build_maze`
-  threads the generator's own randomness into `mode_content` for a generated
-  maze; the `--load` branch passed no `rng` at all, so `place_quest` fell
-  back to the global `random` module and `python -m py_maze --load maze.txt
-  --mode quest --seed 5` laid a different chain every run. A loaded picture
-  was the only maze in the project whose contents could not be reproduced
-- **A quest document loaded in a mode that plays no quest was still drawn
-  and still saved.** `build_maze` took the chain off the document whatever
-  `--mode` said, so `python -m py_maze --load quest.json` - the save command
-  `docs/modes.md` prints, run back without repeating `--mode quest` - drew
-  `+`, `&` and `@` over the maze and wrote them out again, while the game it
-  then offered to play had no doors, no boxes, no guide and no `items`
-  tally. The picture said one thing and the game did another. The document's
-  chain is now adopted only by a mode that lays that kind of content, so
-  what is drawn over a loaded maze is always what is in play on it
-- **`SavedMaze` came back from `copy` and `pickle` with its whole triple
-  inside its grid.** A tuple subclass is rebuilt by calling `__new__` with
-  whatever `__getnewargs__` hands back, and `tuple`'s own answer is the
-  triple as a single argument - which this `__new__` reads as the grid. So
-  `copy.deepcopy(py_maze.read_save(path))` returned a `SavedMaze` whose
-  `grid` was `(grid, collectibles, seed)`, whose `collectibles` was empty
-  and whose `seed` was `None`, with no error raised anywhere. `SavedMaze`
-  answers `__getnewargs__` with its own four arguments now, so a copied,
-  deep-copied or unpickled maze is the maze that went in, quest included
-- **The repository held two line endings inside one release.** The 1.0.0a5
-  commit rewrote 22 tracked text files from LF to CRLF while the files it
-  did not open stayed LF, so `git show v1.0.0a5` reported 25,113 insertions
-  against a real 2,746 and the release could not be read without
-  `--ignore-cr-at-eol`. `.gitattributes` settles it on LF and the tree is
-  renormalized
-
-### Tests
-
-- The rows a frame occupies are pinned against a table of widths: the quest
-  controls line at 79 characters and the guide's longest answer at 104, each
-  over 60, 80, 88, 100 and 120 columns, asserting `fit_frame` gives up a
-  maze row wherever the foot wraps. Nothing in the suite measured rendered
-  height before, so the whole class of fault was invisible to it
-- The three narrow-terminal tests that pinned the scroll as the best a
-  60 column console could do now pin the frame keeping its start marker and
-  giving up a row of maze instead
-- The branch that shortens a quest it cannot hide a later box for is
-  driven directly, `box_spot` answered `None` at a chosen stage. Over 6,021
-  quests laid across seeds 1 to 299, sizes 3x3 to 16x20 and 1, 3, 5 and 9
-  stages it had never once run, nor had the fallback region above it. The
-  doors left are asserted numbered 1 to n with no gap, each with its box,
-  the exit still shut and the chain still walkable to the end
-- A picture loaded twice under one seed is asserted to get one chain, two
-  seeds two chains, and a picture with no seed on either side a fresh
-  generator each run

@@ -646,6 +646,120 @@ def changelog_statements(path=CHANGELOG_PATH):
     return statements
 
 
+# the line the changelog roll writes for each file it has moved entries
+# into, which names that file and counts what is in it
+ROLLED_CHANGELOG_LINE = re.compile(
+    r'^>\s*(?P<count>\d+)\s+earlier\s+entr(?:y|ies)\s+in\s+'
+    r'`(?P<name>CHANGELOG-\d{4}\.md)`')
+
+
+def rolled_changelogs(path=CHANGELOG_PATH):
+    # the rolled changelogs a changelog names, split by whether the
+    # file is on disk to be read
+    #
+    # The roll moves entries older than the window it keeps into a
+    # CHANGELOG-<year>.md beside the changelog, one file a year, and
+    # writes a line here counting each. .gitignore names those files, so
+    # each stands beside a working copy the roll has run in and none of
+    # them is in a clone - which is the whole of why this answers in two
+    # lists. An entry in the first is still readable; an entry the
+    # second accounts for is in the changelog's history rather than in a
+    # document, and a reading that wanted it can say it was out of reach
+    # rather than report it missing
+    #
+    # The lines are read in the order the file writes them, which is the
+    # order the entries themselves are written in, newest year first
+    #
+    # Args:
+    #     path: Absolute path to the changelog
+    #
+    # Returns:
+    #     tuple: The paths of the rolled files that are on disk, and the
+    #     names of the ones that are not
+
+    here, away = [], []
+    for line in read_project_file(path).splitlines():
+        named = ROLLED_CHANGELOG_LINE.match(line.strip())
+        if not named:
+            continue
+
+        beside = os.path.join(os.path.dirname(path), named.group('name'))
+        if os.path.exists(beside):
+            here.append(beside)
+        else:
+            away.append(named.group('name'))
+
+    return here, away
+
+
+def changelog_history(path=CHANGELOG_PATH):
+    # every entry's statements, read across the changelog and whatever
+    # the roll has moved out of it that is still on disk
+    #
+    # changelog_statements() answers for one file, which is what every
+    # reading of this project's own shape wants: those hold the
+    # changelog to how it is written, and the rolled files are written
+    # by the roll rather than by a run. A claim about an entry older
+    # than the roll's window wants the history instead, and gets as much
+    # of it as the checkout holds
+    #
+    # The order is the order the entries were written in, which
+    # settling_entry() reads the earliest entry off: the changelog's own
+    # first, then each rolled file in the order its line is written,
+    # newest year first. An entry heading both files is read from the
+    # changelog, which is the copy a run maintains
+    #
+    # Args:
+    #     path: Absolute path to the changelog
+    #
+    # Returns:
+    #     dict: Version to its statements, newest first. The preamble
+    #     each file opens with is left out, since nothing looks it up
+
+    here, _ = rolled_changelogs(path)
+    history = {}
+    for one in [path] + here:
+        for version, statements in changelog_statements(one).items():
+            if version is not None:
+                history.setdefault(version, statements)
+
+    return history
+
+
+def claim_out_of_reach(statements, versions, away):
+    # why a claim about an entry cannot be checked, where the roll has
+    # moved every entry it credits out of the checkout
+    #
+    # A claim credits one version or a few, and one of them carrying the
+    # pairing is enough, so this only answers where none of them can be
+    # read at all. A clone carries no rolled file, so this is the state
+    # of the claim the suite is anchored on from the run that rolls its
+    # entry onward - and a skip naming the file says that, where a
+    # failure would report a true comment as a wrong one and the earliest
+    # entry still in the file would answer for an entry that is not
+    #
+    # Args:
+    #     statements: The history, as changelog_history() keys it
+    #     versions: The versions the claim credits
+    #     away: The rolled files that are not on disk, as
+    #         rolled_changelogs() names them
+    #
+    # Returns:
+    #     str: The reason, for a test to skip with, or None where one of
+    #     the entries can be read
+
+    if any(version in statements for version in versions):
+        return None
+    if not away:
+        return None
+
+    return ('the entry this is read against is credited to %s, which the '
+            'changelog roll has moved into %s - a file .gitignore keeps '
+            'out of the repository, so the entry is in the changelog\'s '
+            'history rather than on disk here'
+            % (' or '.join(versions), ' or '.join(away)))
+
+
 def scheme_prose(path):
     # the part of a document that says how this project numbers itself
     # now, as against the part that uses a number
@@ -13806,10 +13920,25 @@ class TestTheVersionsTheCommentsCredit(unittest.TestCase):
     ANCHOR = ('QUEST_CONTROLS_LINE', '79', ('1.0.0a6',))
 
     def test_every_version_a_comment_credits_states_the_count(self):
-        statements = changelog_statements()
+        # the history is read rather than the changelog, because the
+        # entry recording a change is the oldest entry a claim ever
+        # reaches for and the roll moves the oldest entries out. Where a
+        # claim's entries have gone with them it is passed over, and
+        # where every claim read has, there is nothing here to check and
+        # the skip says which file would have answered
+        statements = changelog_history()
+        _, away = rolled_changelogs()
 
-        wrong = []
+        wrong, reached, unreachable = [], [], []
         for claim in credited_claims(SUITE_PATH):
+            missing = claim_out_of_reach(statements, claim.versions, away)
+            if missing:
+                unreachable.append('test_py_maze.py:%d credits %s'
+                                   % (claim.number,
+                                      ' or '.join(claim.versions)))
+                continue
+
+            reached.append(claim.number)
             settles = settling_entry(statements, claim.name, claim.count)
             if settles in claim.versions:
                 continue
@@ -13834,6 +13963,10 @@ class TestTheVersionsTheCommentsCredit(unittest.TestCase):
                          'entry recording the change is what settles '
                          'it - an entry that only restates the pairing '
                          'does not')
+        if not reached:
+            self.skipTest('every claim the comments make names an entry '
+                          'the roll has moved out of this checkout: %s'
+                          % '; '.join(unreachable))
 
     def test_the_claim_the_file_carries_is_one_of_the_claims_read(self):
         read = {(claim.name, claim.count, claim.versions)
@@ -14178,7 +14311,11 @@ class TestChangelogStatementReading(unittest.TestCase):
         # recorded, and 1.0.0a7 is the version the comment used to
         # credit and the one that must not answer for it
         name, count, versions = TestTheVersionsTheCommentsCredit.ANCHOR
-        statements = changelog_statements()
+        statements = changelog_history()
+        _, away = rolled_changelogs()
+        missing = claim_out_of_reach(statements, versions, away)
+        if missing:
+            self.skipTest(missing)
 
         for version in versions:
             self.assertTrue(states_the_count(statements.get(version, ()),
@@ -14192,12 +14329,21 @@ class TestChangelogStatementReading(unittest.TestCase):
         # join rather than for the pairing: the bullet carries the lines
         # wrapped under it as well, and no line of the file holds the
         # statement whole
+        #
+        # Every file the history is read from is read for its lines, so
+        # the join is held against the file the entry is in wherever the
+        # roll has put it
         name, count, versions = TestTheVersionsTheCommentsCredit.ANCHOR
+        statements = changelog_history()
+        here, away = rolled_changelogs()
+        missing = claim_out_of_reach(statements, versions, away)
+        if missing:
+            self.skipTest(missing)
+
         pair = '%s` is %s characters' % (name, count)
-        bullet = [one for one in changelog_statements()[versions[0]]
-                  if pair in one]
-        lines = [line.strip() for line
-                 in read_project_file(CHANGELOG_PATH).splitlines()]
+        bullet = [one for one in statements[versions[0]] if pair in one]
+        lines = [line.strip() for one in [CHANGELOG_PATH] + here
+                 for line in read_project_file(one).splitlines()]
 
         self.assertEqual(len(bullet), 1)
         self.assertNotIn(bullet[0], lines)
@@ -17441,6 +17587,12 @@ class TestDrawingStylesDocumented(unittest.TestCase):
     #   page the list leaves out is an omission the suite reports
     #   rather than one a reader happens to find
     #
+    # How the fourth reading reads a page - the fences it skips and the
+    # sections it builds out of what is left - is pinned on pages a
+    # test writes, because nothing under docs/ fences a `## ` line or a
+    # backticked `#`. That is the one test here that opens no page of
+    # the site
+    #
     # The comment here counted two tabled pages and a third that names
     # the option, and had done since 1.0.0a24 put the first reading of
     # BLOCK_STYLE.door into a class about names: five files were read
@@ -17641,39 +17793,70 @@ class TestDrawingStylesDocumented(unittest.TestCase):
                                                 'docs/save-format.md',
                                                 'docs/saving.md'])
 
-    def pages_naming_the_door(self):
+    def pages_naming_the_door(self, root=PROJECT_ROOT, pages=None):
         # every page of the site, and the README, carrying the ascii
-        # door marker in a section that is also about a quest or a
-        # style
+        # door marker in a section that also names a quest
         #
-        # The second half is what keeps this from answering the whole
-        # site: '#' is a heading, a wall and a comment character, so
-        # the marker is read for backticked, and a backticked '#' alone
-        # still finds a save page's comment line and the fence above a
-        # maze. A section about a box or a quest is the narrowest
-        # reading that finds all three pages above, and it finds the
-        # four exceptions too, which is why they are named
+        # The backtick is what narrows this: '#' is a heading, a wall
+        # and a comment character, so the marker is read for backticked.
+        # That test alone takes the sweep from every page the site
+        # holds down to the pages naming the door at all - the ones
+        # read above, the options page, and the exceptions named below,
+        # where a save page writes the comment character backticked and
+        # a marker table gives the door a column. The word is no
+        # narrowing today: every section the backticked marker stands
+        # in names a quest as well, so dropping the word test returns
+        # the same pages. It is kept as a guard against a page added
+        # later that writes a backticked '#' in a section about neither,
+        # and it reads for 'quest' alone, which returns the pages
+        # 'quest' or 'box' returned
+        #
+        # The fences are read, the way changelog_entries() reads them:
+        # a fenced '## ' opens no section, so an example written inside
+        # one cannot split the prose round it, and fenced content
+        # supplies neither the marker nor the word. Nothing under docs/
+        # fences a '## ' line or a backticked '#' today, so that
+        # reading is only ever visible in the test written for it
         #
         # A section is a level 2 heading and what follows it, which is
         # what the quest readings above open, with whatever stands
         # above the first heading counted as one: docs/saving.md names
         # its door there
         #
+        # Args:
+        #     root: The checkout to read. This project's unless a test
+        #         writes synthetic pages, which is how the fenced
+        #         reading is pinned - nothing under docs/ shows it
+        #     pages: The pages to read, each a path from that root.
+        #         This site's unless a test names its own
+        #
         # Returns:
         #     set: Their paths from the repository root, with '/'
         #     between the folder and the name on every platform
 
-        pages = ['README.md'] + ['docs/%s' % name
-                                 for name in published_pages()]
+        if pages is None:
+            pages = ['README.md'] + ['docs/%s' % name
+                                     for name in published_pages()]
         found = set()
         for page in pages:
-            text = read_project_file(os.path.join(PROJECT_ROOT,
-                                                  *page.split('/')))
-            for section in re.split(r'(?m)^## ', text):
-                said = ' '.join(section.split()).lower()
+            path = os.path.join(root, *page.split('/'))
+            lines = read_project_file(path).splitlines()
+            inside, _ = fenced_lines(lines)
+
+            sections = [[]]
+            for number, line in enumerate(lines, start=1):
+                if number in inside:
+                    continue
+                if line.startswith('## '):
+                    sections.append([line[3:]])
+                else:
+                    sections[-1].append(line)
+
+            for section in sections:
+                said = ' '.join(' '.join(section).split()).lower()
                 if '`%s`' % py_maze.DOOR_MARKER not in said:
                     continue
-                if 'quest' in said or 'box' in said:
+                if 'quest' in said:
                     found.add(page)
                     break
 
@@ -17687,6 +17870,69 @@ class TestDrawingStylesDocumented(unittest.TestCase):
             'a page naming the quest door is read for both of its '
             'glyphs above, or named in one of the two sets saying why '
             'it is not')
+
+    def written_page(self, root, page, *lines):
+        # write one page of a synthetic site, for a reading this
+        # repository's own pages cannot show
+        #
+        # Args:
+        #     root: The folder standing in for a checkout
+        #     page: The page's path from that root, with '/' between
+        #         the folder and the name
+        #     lines: The page's lines, without their endings
+        #
+        # Returns:
+        #     str: The path it was given, so a caller can name the page
+        #     in the pages it sweeps
+
+        path = os.path.join(root, *page.split('/'))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as handle:
+            handle.write('\n'.join(lines) + '\n')
+
+        return page
+
+    def test_a_fenced_example_neither_splits_a_section_nor_fills_one(self):
+        # the two halves of the fenced reading, neither of which any
+        # page under docs/ shows
+        #
+        # Read as prose the first page splits at the heading inside its
+        # fence, which leaves the marker in one piece and the word in
+        # the other: the page is then absent from the set, the equality
+        # above still holds, and the omission that test exists to
+        # report passes. The second page is the other side of it - its
+        # only marker and only quest stand inside a fence, so prose
+        # that shows a reader how a quest page is written would be read
+        # as a page that draws one
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = directory.name
+        drawn = self.written_page(
+            root, 'docs/drawn.md',
+            '## How to Play',
+            '',
+            'The way on is a `#`, which the block style re-picks.',
+            '',
+            '```markdown',
+            '## A heading shown as an example',
+            '```',
+            '',
+            'Collect every box of the quest to open it.')
+        shown = self.written_page(
+            root, 'docs/shown.md',
+            '## Writing a Page',
+            '',
+            'A page that draws the door is written like this:',
+            '',
+            '```markdown',
+            'The way on is a `#` of the quest.',
+            '```')
+
+        self.assertEqual(
+            self.pages_naming_the_door(root=root, pages=[drawn, shown]),
+            {drawn},
+            'a fenced heading splits no section, and a marker and a '
+            'word inside a fence name no door')
 
 
 if __name__ == '__main__':
