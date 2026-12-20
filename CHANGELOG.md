@@ -124,8 +124,11 @@ does not hold is skipped with that file named rather than failed.
   pairing answering for it. All three read the history now, and skip with
   the file named where the roll has put the entry somewhere this checkout
   does not hold. `claim_out_of_reach` is the one reader of that, and it
-  only answers where every version a claim credits has gone, so a comment
-  crediting a version that never existed still fails as it did
+  answers only where no version a claim credits can be read and the
+  changelog names a rolled file that is absent, so a checkout holding its
+  rolled files still fails a comment crediting a version that never
+  existed. A clone has no rolled file to tell that comment apart from one
+  the roll has overtaken, and skips it with the rest
 
 ## [1.0.0a27] - 2026-12-17
 

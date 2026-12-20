@@ -37,6 +37,80 @@ into a `## Complete` section at the bottom of this file.
   the other eleven matrix combinations untouched
   - From: Rendering Styles and Character Sets
 
+### Code Review Override - the sweep comment's section claim, and an anchor no clone can read
+
+#### Resolve Issues
+
+- [ ] Named Page Sweep 3: the rewritten comment states a premise about
+  sections that the pages do not bear out
+  - **Issue**: `pages_naming_the_door` at `test_py_maze.py:17796` carries
+    the comment `Named Page Sweep 1` was queued to make true, and the
+    rewrite says at lines 17806-17809 that "every section the backticked
+    marker stands in names a quest as well, so dropping the word test
+    returns the same pages". The clause after the comma holds and was
+    measured again this review; the one before it does not. Over the 17
+    pages the sweep opens, 13 sections carry a backticked `DOOR_MARKER`
+    and two of them name no quest: the "Save file" section of
+    `docs/CHEATSHEET.md` and the "Comment Lines" section of
+    `docs/save-format.md`. Both pages are still in the derived set, each
+    through a second section that does name one, which is why a false
+    premise reaches a true conclusion and no test reports it. The
+    sentence after compounds it - the word test is called "a guard
+    against a page added later that writes a backticked `#` in a section
+    about neither", and two sections of exactly that shape are under
+    `docs/` today, so the guard is described as waiting for something
+    that has already arrived. This is the fourth release running whose
+    comment over this method describes something the method does not do,
+    and the `1.0.0a28` entry states that the comment "no longer credits
+    the word half of its gate with narrowing it does not do"
+  - **Goal**: make the two halves of the gate describe what was
+    measured. The pages are what the backtick narrows and what the word
+    test leaves alone; the sections are not, and the two named above are
+    what the word test does exclude. Say that the pages survive because
+    another section of each names a quest, and name those two sections
+    in place of the later page the guard is currently said to be waiting
+    for. State no count of pages or sections while doing it - that is
+    the figure 1.0.0a27 removed on purpose, and the counts belong in
+    this item rather than in the file
+  - From: Code Review Override - the named-page list has no check of its own
+
+#### Found Issues
+
+- [ ] The one claim the credited-version readers check is anchored on an
+  entry no clone can read, so all three skip in CI from now on
+  - **Issue**: `credited_claims(SUITE_PATH)` finds exactly one claim in
+    the suite - `QUEST_CONTROLS_LINE` at 79 characters credited to
+    `1.0.0a6`, at `test_py_maze.py:15554`, which is also
+    `TestTheVersionsTheCommentsCredit.ANCHOR`. The `1.0.0a28` archive
+    rolled that entry into `CHANGELOG-2026.md`, a file `.gitignore`
+    keeps out of the repository, so the claim is out of reach of every
+    checkout but the one the roll ran in. Measured this review in a
+    `git clone` of `45216bc`: 1340 tests, `OK (skipped=3)` - every one
+    of `test_every_version_a_comment_credits_states_the_count`,
+    `test_the_entry_the_anchored_claim_credits_states_it` and
+    `test_a_wrapped_statement_is_read_as_one` skips, so the pairing
+    those three exist to hold is checked nowhere CI runs, and stays
+    that way with every release. The skips are honest and the `1.0.0a28`
+    entry says so; what no reading says is that the whole check is now
+    inert there. `claim_out_of_reach` carries the second half of it: it
+    cannot tell a version the roll moved from one that never existed, so
+    a comment crediting `1.0.0a99` fails in a checkout holding its
+    rolled files and skips in a clone, because no version is readable
+    and `away` is not empty
+  - **Goal**: put a credited claim back inside the roll's window, which
+    is whatever `CHANGELOG.md` still carries - `1.0.0a7` upward as of
+    `1.0.0a28` - either by moving `ANCHOR` to a claim whose entry is in
+    there or by holding the suite to carrying one that is, so the three
+    readings run in a clone again. A check that fails when no claim at
+    all is in reach is the smaller version of the same thing and would
+    at least make the inertness loud. Then narrow `claim_out_of_reach`
+    so a version that never existed is not read as one the roll has
+    overtaken: comparing against the oldest heading `CHANGELOG.md`
+    carries is one way, and skipping only for `ANCHOR`'s own version -
+    which `test_the_claim_the_file_carries_is_one_of_the_claims_read`
+    already pins - is another that needs no version comparison at all
+  - From: Code Review Override - the sweep comment's section claim, and an anchor no clone can read
+
 ## Fixes and Hardening
 
 Bug fixes and robustness improvements to the existing game. Completing an
