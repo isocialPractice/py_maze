@@ -30,9 +30,116 @@ written beside a working copy the roll has run in rather than into the
 repository: in a clone the entries they count are in this file's history
 rather than in a document on disk.
 
-> 39 earlier entries in `CHANGELOG-2026.md`, newest first.
+> 40 earlier entries in `CHANGELOG-2026.md`, newest first.
 
 > 1 earlier entry in `CHANGELOG-2025.md`, newest first.
+
+## [1.0.0a29] - 2026-12-21
+
+The one claim this file's comments make about how long a constant is was
+credited to an entry the roll had already moved out of `CHANGELOG.md`, so
+the three readings held to it skipped in every clone: `1340 tests, OK
+(skipped=3)` in a `git clone` of the `1.0.0a28` release, with the pairing
+those readings exist to hold checked nowhere CI runs and staying that way
+with every release after it. The skips were honest and the `1.0.0a28` entry
+says so; what nothing said is that the check had stopped happening. The
+claim is credited to the entry recording it and to an entry the changelog
+still holds, so the three run against whichever of the two a checkout can
+read: `1355 tests, OK` in a clone of this tree, no reading skipped. Where
+the roll leaves none of a claim's entries in the file, the suite now fails
+rather than falling quiet.
+
+The reader that answered for those skips could not tell an entry the roll
+had moved from one nobody ever wrote, so the same comment failed in a
+working copy holding its rolled files and skipped in a clone. It reads the
+bottom of the changelog's own window now: below it the roll could have
+taken the entry, and at it or above it an entry that cannot be read was
+never written.
+
+The comment over the named-page sweep made a claim about sections that the
+pages do not bear out, for the fourth release running. The claim is
+measured rather than restated this time.
+
+### Added
+
+- **The suite is held to crediting an entry the changelog still carries.**
+  `test_the_anchored_claim_credits_an_entry_still_in_the_file` fails on the
+  first run after the roll moves every entry the anchored claim credits out
+  of the file, and says which entries the file still holds and what to do
+  about it. The roll takes the oldest entries into a `CHANGELOG-<year>.md`
+  that `.gitignore` keeps out of the repository, so an anchor below that
+  window is readable in the working copy the roll ran in and in no clone -
+  and a reading that skips for a true reason is indistinguishable, in a
+  passing run, from one that is checking something. This run earned the
+  test twice over: it was written against `1.0.0a7`, and the archive at the
+  end of the same run rolled `1.0.0a7` out and the test failed
+- **`version_order` and `predates_the_changelog`, the one version
+  comparison this suite makes.** A number carrying no pre-release counter
+  sorts below every number that carries one, because this project numbered
+  itself with semver until 2026-10-09 and reached `3.0.4` there, while the
+  counter started at `1.0.0a1` the month after: a core comparison alone
+  would put the whole of the older history above the newer. `settling_entry`
+  still reads the changelog's own order rather than these, and its comment
+  says why
+- **`oldest_changelog_entry`, the bottom of the window the roll keeps.** It
+  reads the last entry of `CHANGELOG.md` that carries a version, passing
+  over the dateless `## [Unreleased]` heading, which stands above the dated
+  entries rather than below them
+- **`TestAClaimTheRollHasOvertaken`, which reads the two checkouts against
+  each other.** A version below the window with a rolled file absent is a
+  skip naming that file; the same version with every rolled file on disk is
+  not; a version above the window is reported wherever it is read. None of
+  the three had a test, and the reader was only ever exercised through the
+  claim this file happens to carry
+- **What the named-page sweep's word test turns away is measured.**
+  `test_the_word_turns_away_the_sections_the_comment_names` names the
+  sections that carry a backticked `#` and say nothing about a quest, and
+  asserts their pages are in the derived set anyway. The comment over the
+  sweep has been corrected in three releases running and was wrong again
+  each time, because nothing read it
+
+### Changed
+
+- **The claim the version readings are anchored on is the plain controls
+  line's.** `CONTROLS_LINE` is 60 characters, which `1.0.0a7` records and
+  this entry restates, and the comment credits both - so the readings run
+  against whichever of the two the checkout they are run in can read. One
+  version would not have been enough for long: the quest line's claim is
+  credited to `1.0.0a6`, which the `1.0.0a28` archive rolled out, and this
+  run's own archive took `1.0.0a7` with it before the suite was run again.
+  A claim credited to a single entry is readable for as long as the roll's
+  window holds that entry and no longer, and the entry recording a change
+  only ever gets older. The comment carrying the claim sits over the test
+  that asserts both controls lines fit the console they were cut to
+- **The sweep's section reading is a method of its own.**
+  `marker_sections` answers one `(page, heading, quest)` per section
+  carrying the backticked marker, and `pages_naming_the_door` is the set of
+  pages with a `quest` among theirs. Splitting them is what lets the
+  comment's claim about sections be read by a test rather than restated
+
+### Fixed
+
+- **A comment crediting a version that never existed is reported in a clone
+  as well as in a working copy.** `claim_out_of_reach` answered on absence
+  alone, so with any rolled file missing it read `1.0.0a99` as an entry the
+  roll had overtaken. It compares the credited version with the oldest
+  entry `CHANGELOG.md` carries now, and answers only for versions below it.
+  The two checkouts agree, which is the one thing a reading about the roll
+  has to do
+- **The comment over `pages_naming_the_door` describes the gate it has.**
+  It said "every section the backticked marker stands in names a quest as
+  well, so dropping the word test returns the same pages": the conclusion
+  holds and was measured again, the premise does not. The word test turns
+  away the Comment Lines section of `docs/save-format.md` and the Save file
+  section of `docs/CHEATSHEET.md`, both of which write the save format's
+  comment character backticked, and both pages reach the set through
+  another section of their own - which is why a false premise reached a
+  true conclusion and nothing reported it. The sentence after it called the
+  word test a guard against "a page added later that writes a backticked
+  `#` in a section about neither", and sections of exactly that shape are
+  under `docs/` today, so the guard was described as waiting for something
+  that had already arrived. It names those two sections instead, and
+  `test_the_word_turns_away_the_sections_the_comment_names` holds it to them
 
 ## [1.0.0a28] - 2026-12-19
 
@@ -1717,153 +1824,3 @@ rows tall, with the exit off screen and no resize anywhere in it.
   against the old reserve
 - A door that reaches column 0 is pinned against the picture it was found
   on, beside the file that never carries it
-
-## [1.0.0a7] - 2026-10-21
-
-The rest of the line count taken out of the play screen, and a window that
-says it is one.
-
-1.0.0a6 converted `fit_frame` to measure a frame in screen rows. Five other
-places were still reading a line count as a row: the wipe that clears the
-rows a shorter frame gave up, the rows an ending is reserved, the two cursor
-parks under a frame, and the reserve the maze itself is carved against.
-
-**The wipe is the one a player saw.** Quitting a plain game on a 60 column
-console left row 17 of the screen holding ` quit.` under `Moves: 4` - the
-second row of the wrapped controls line, left behind when the frame was
-redrawn shorter to make room for the ending. The suite's 1108 tests missed
-it because every narrow-terminal test replays the frames the player was
-looking at and stops before the ending, which is the only thing that prints
-far enough down to show it.
-
-**The two parks cancelled, which is why nothing else showed.** A park sat
-one row high by exactly the rows the frame wrapped, and that handed the
-ending back the rows its own wrap cost. Neither site was written as though
-it were relying on the other, and the cancellation runs out wherever the
-frame and the ending wrap by different amounts - from 37 to 59 columns the
-frame wraps and the ending does not.
-
-**A maze is now carved against the rows its foot will occupy.** The reserve
-was the frame's five lines, and those five lines stand six rows tall on a
-console too narrow for the controls line. So a default run on a 60 by 18
-console asked for 21x11, was handed 21x6, and built a frame that stood 19
-rows tall: `fit_frame` then cut a maze row out of the very first frame, with
-no resize anywhere in it. The reserve counts rows now, and the controls line
-it counts is the mode's - the plain line and the quest line differ by a row
-of maze at some widths, and `fit_to_terminal` takes no mode, so
-`mode_controls` is what answers for one.
-
-**Where a window is still cut, it says so.** `start` and `end` are the only
-labels on a play screen and a player reads them as naming the two ends of
-the maze. The head and the foot of the frame are kept whole, so a cut window
-printed those same two words against whichever interior rows it stopped at -
-and the exit is the gap in the bottom wall, which could be off screen for
-the whole of a game at 80 by 18, the standard console, with nothing saying
-anything was missing. An edge the window does not reach is named with the
-rows between the two instead: `end 3 rows below`, `start 2 rows above`. A
-frame that fits is returned untouched.
-
-### Added
-
-- `cut_marker(marker, rows, where)`, and the `CUT_FORMAT`, `CUT_ABOVE` and
-  `CUT_BELOW` constants behind it: an edge marker that names the maze rows a
-  cut window stops short of. `fit_frame` already computes the two distances,
-  so this is a change to what is printed on two rows that were being printed
-  anyway
-- `wrap_on_spaces(text, size)`, which pads a line out to the end of the row
-  it wraps on so a console breaks it at a space rather than inside a word.
-  The guide's answer at 100 columns read back as `...you can already r` with
-  `each` on the row below. The line stays one line of the frame - the foot
-  is a fixed number of lines and the maze window is measured off it - and
-  the padding is refused outright where it would cost a row
-- `mode_controls(name)` and `MODE_CONTROLS`, the controls line a mode will
-  print, answered before there is a game to ask. It is the fact that decides
-  how many rows the foot of the play screen occupies, and a maze is carved
-  for a console before the game exists
-- `frame_text` and `frame_diff` take a `size`, so the row they park the
-  cursor on is below the frame's height rather than below its line count.
-  Both default to the line count, which is the height of a frame nothing
-  wrapped
-- `fit_to_terminal` takes a `controls` line, with the same default: the five
-  lines of the frame, counted as five rows
-
-### Changed
-
-- **A shut door is drawn `#` rather than `+`.** Nothing on the play screen
-  names a marker - the screen carries the maze, the tally and the controls
-  line, with no room for a legend - so a player meeting a door for the first
-  time has only the glyph to read, and `+` is the lighter mark of the two:
-  four thin arms centred in the cell against the `*` wall's heavier six, so
-  the cell scanned as more passable than the wall it stood in. `#` reads
-  heavier than `*`, which is the way round that matches what a door means.
-  It is also the character a save file opens a comment with, which costs
-  nothing: no marker is written to a file at all, `save_lines` drawing the
-  grid through `SAVE_CHARS` alone, so no `#` a reader meets inside a grid
-  came from a door
-- **`CONTROLS_LINE` is 60 characters rather than 66**, naming its keys
-  without the word "Press" that the two quoted keys make obvious.
-  `QUEST_CONTROLS_LINE` lost the word in 1.0.0a6 and this one kept it, so
-  the two modes worded the same instruction two ways. At 60 characters it
-  fits a 60 column console exactly, so the narrowest console anyone still
-  runs stops giving up a maze row to carry it
-- **A loaded maze reports the seed its chain can be reproduced from.** The
-  grid of a loaded maze is in the file and only the chain laid over it can
-  still be seeded, so a run naming `--seed` played a chain the file's own
-  seed does not reproduce - and the file's seed was the only one reported.
-  A second line, `content seed: N`, is written where the two part. The
-  file's seed does identify the grid, so it is still the first line
-
-### Fixed
-
-- **The wipe that clears the rows a shorter frame gave up was counted in
-  lines.** `MazeGame.render` passed two line counts to `wipe_rows`, which
-  addresses screen rows with them, so on a console carrying a wrapped line
-  the wipe stopped a row short of the old frame's last row and whatever was
-  there survived. On a 60 by 18 console, quitting left ` quit.` on row 17,
-  below `Moves: 4`, with nothing above it
-- **An ending was reserved the rows its line count claimed.** The win banner
-  runs to 41 characters and wraps below 42 columns, and `MazeGame.ending`'s
-  docstring stated the premise outright - "The rows an ending needs are the
-  lines it has" - which is the sentence `frame_height` was added to disprove
-- **Two cursor parks under a frame were a line count as well**, one in
-  `MazeGame.render` and one inside `frame_diff`, which is the one that fires
-  whenever a redraw wrote anything. The two wrongs cancelled against the
-  reserve above at most widths; from 37 to 59 columns they do not, and the
-  ending was printed over the row the controls line had been carried onto
-- **A maze was carved against a reserve that counted lines**, so a console
-  wide enough for the mode being played was still handed a maze a window had
-  to be cut out of. A default run at 60 by 18 asked for 21x11, got 21x6, and
-  lost a maze row from its first frame; 60 by 24 did the same, carving 21x9
-  and building 25 rows for 24
-- **A cut window was drawn as though it were the whole maze.** Read off real
-  consoles at 60 by 18, seed 2024: with the player at the top the screen
-  held maze rows 0 to 11 and `end` sat under an interior corridor row, the
-  bottom wall and the exit gap in it off screen; walked 19 moves to the foot
-  the screen held rows 1 to 12, the exit came back and `start` sat over
-  another interior row with the entrance off screen instead. The same showed
-  at 100 by 18 in quest mode: the guide's answer costs the bottom wall, and
-  the exit left the screen for as long as the answer was up
-- **The guide's answer broke inside a word when it wrapped.** At 100 columns
-  the longest answer is 104 characters and the console carried the overflow
-  at the column rather than at a space
-
-### Documentation
-
-- The line-ending anecdote now names the figures the commands beside it
-  report. `.gitattributes`, `docs/development.md` and the `1.0.0a6` entry
-  below all said the 1.0.0a5 commit rewrote 23 files from LF to CRLF and
-  that a real 2,741 insertions hid inside its 25,113: `git show v1.0.0a5`
-  rewrote 22 tracked files and created 2 more already in CRLF, and
-  `git show --ignore-cr-at-eol v1.0.0a5` reports 2,746. The 23 was the
-  renormalization's own count - 1.0.0a6 did flip 23 files back to LF - and
-  the 2,741 came from `--ignore-all-space` rather than from the flag the
-  sentence names
-- `docs/playing.md` shows what a cut window reads like and says where a
-  wrapped line breaks; `docs/options.md` shows the reserve a narrow terminal
-  pays and says the line is the mode's; `docs/saving.md` shows the two seeds
-  a loaded run reports and which of them `--seed` takes back. The door glyph
-  is updated in `docs/modes.md`, `docs/playing.md`, `docs/options.md`,
-  `docs/save-format.md`, `docs/CHEATSHEET.md` and `README.md`, with
-  `docs/modes.md` saying why the mark is the heavier one
-- `KNOWN_BUGS.md` records what was left of the line count after 1.0.0a6 and
-  what the five sites now measure

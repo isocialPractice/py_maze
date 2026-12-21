@@ -726,31 +726,154 @@ def changelog_history(path=CHANGELOG_PATH):
     return history
 
 
-def claim_out_of_reach(statements, versions, away):
+def oldest_changelog_entry(path=CHANGELOG_PATH):
+    # the version of the oldest entry the changelog itself still
+    # carries, which is the bottom of the window the roll keeps
+    #
+    # The roll moves the oldest entries out, so everything below this
+    # one is in a rolled file and everything from it upward is in the
+    # document. That is the line claim_out_of_reach() reads a credited
+    # version against, and it is read off the file rather than kept
+    # here, since the roll moves it on whatever day it next runs
+    #
+    # The waiting entry is passed over: it carries no version and
+    # stands above the dated entries rather than below them
+    #
+    # Args:
+    #     path: Absolute path to the changelog
+    #
+    # Returns:
+    #     str: That version, or None where the file carries no entry
+    #     with one
+
+    versions = [entry.version for entry in changelog_entries(path)
+                if entry.version and entry.version != UNRELEASED_ENTRY]
+
+    return versions[-1] if versions else None
+
+
+# a version read apart for the one comparison this file makes: the core
+# numbers, and the pre-release counter under them where there is one
+COUNTED_VERSION = re.compile(r'^(?P<major>\d+)\.(?P<minor>\d+)'
+                             r'\.(?P<patch>\d+)'
+                             r'(?:(?P<kind>a|b|rc)(?P<counter>\d+))?$')
+
+# how the three pre-release kinds sort under one core, as PEP 440 orders
+# them. A core with no counter at all is ordered by version_order()
+# rather than here, since this project's un-countered numbers belong to
+# the scheme that ran before the counter rather than to a release above
+# it
+PRERELEASE_ORDER = {'a': 0, 'b': 1, 'rc': 2}
+
+
+def version_order(version):
+    # a sort key for one version of this project, for comparing it with
+    # another of its own
+    #
+    # An un-countered number sorts below every countered one however
+    # large it reads. This project numbered itself with semver until
+    # 2026-10-09 and reached 3.0.4 there, so a core comparison alone
+    # would put the whole of that history above a counter climbing from
+    # 1.0.0a1 - and the history ran first. The two schemes are told
+    # apart by the counter, which is the only mark either carries
+    #
+    # The release the counter is climbing to is the one number that
+    # will read the other way, since it carries no counter either. It
+    # costs nothing: the only caller asks whether a version stands below
+    # the oldest entry a changelog carries, and the newest release ever
+    # written is the entry at the top of it rather than a version
+    # anything has to reach past the roll for
+    #
+    # Args:
+    #     version: The version, as a heading or a comment writes it
+    #
+    # Returns:
+    #     tuple: A key comparable with another of these, or None where
+    #     the string is neither shape
+
+    read = COUNTED_VERSION.match(version or '')
+    if not read:
+        return None
+
+    core = (int(read.group('major')), int(read.group('minor')),
+            int(read.group('patch')))
+    if not read.group('kind'):
+        return (0, core)
+
+    return (1, core, PRERELEASE_ORDER[read.group('kind')],
+            int(read.group('counter')))
+
+
+def predates_the_changelog(version, oldest):
+    # whether an entry credited to this version would stand below the
+    # oldest entry the changelog still carries
+    #
+    # This is what tells an entry the roll has moved from one that was
+    # never written. The roll only ever moves the oldest entries, so a
+    # version standing at or above the bottom of the window is one the
+    # document itself covers: an entry of that version that cannot be
+    # read is an entry that does not exist, whatever the rolled files
+    # hold. Below the window there is no telling, and the reading leans
+    # the way that skips rather than the way that calls a true comment
+    # wrong
+    #
+    # An unreadable version on either side answers True for the same
+    # reason: it is the lenient answer, and it leaves a shape nobody has
+    # met reported by the check that was already reading it rather than
+    # by this one
+    #
+    # Args:
+    #     version: The version a claim credits
+    #     oldest: The oldest version the changelog carries, as
+    #         oldest_changelog_entry() reads it
+    #
+    # Returns:
+    #     bool: True where the version stands below that entry
+
+    mine, theirs = version_order(version), version_order(oldest)
+    if mine is None or theirs is None:
+        return True
+
+    return mine < theirs
+
+
+def claim_out_of_reach(statements, versions, away, oldest):
     # why a claim about an entry cannot be checked, where the roll has
     # moved every entry it credits out of the checkout
     #
     # A claim credits one version or a few, and one of them carrying the
     # pairing is enough, so this only answers where none of them can be
     # read at all. A clone carries no rolled file, so this is the state
-    # of the claim the suite is anchored on from the run that rolls its
+    # of a claim credited below the window from the run that rolls its
     # entry onward - and a skip naming the file says that, where a
     # failure would report a true comment as a wrong one and the earliest
     # entry still in the file would answer for an entry that is not
+    #
+    # The window is what keeps a version nobody ever wrote out of that
+    # answer. Absence alone cannot tell the two apart, and read on
+    # absence alone this reported a comment crediting 1.0.0a99 as an
+    # entry the roll had overtaken - so the same comment failed in a
+    # checkout holding its rolled files and skipped in a clone, which is
+    # the one place the two readings must not differ
     #
     # Args:
     #     statements: The history, as changelog_history() keys it
     #     versions: The versions the claim credits
     #     away: The rolled files that are not on disk, as
     #         rolled_changelogs() names them
+    #     oldest: The oldest version the changelog carries, as
+    #         oldest_changelog_entry() reads it
     #
     # Returns:
     #     str: The reason, for a test to skip with, or None where one of
-    #     the entries can be read
+    #     the entries can be read or stands inside the window
 
     if any(version in statements for version in versions):
         return None
     if not away:
+        return None
+    if not all(predates_the_changelog(version, oldest)
+               for version in versions):
         return None
 
     return ('the entry this is read against is credited to %s, which the '
@@ -1191,8 +1314,10 @@ def settling_entry(statements, name, count):
     # test_the_changelog_writes_its_dated_entries_newest_first holds it
     # to, so the last of them is the earliest to state the pair. A text
     # sort of `1.0.0aN` puts a12 and a13 below a6 and would name the
-    # wrong entry; a number sort would need a PEP 440 comparison this
-    # file has no other use for
+    # wrong entry; version_order() sorts them right and is still not
+    # what is read here, because the file's own order is the record of
+    # when the entries were written and a version string is only ever an
+    # inference about that
     #
     # Args:
     #     statements: Every entry's statements, keyed by version
@@ -3972,6 +4097,15 @@ class TestAFrameLineAsWideAsTheConsole(unittest.TestCase):
         # by name and by length both, so shortening either line again
         # moves the test with it rather than leaving it asserting a
         # width nothing is drawn at any more
+        #
+        # CONTROLS_LINE is 60 characters as of 1.0.0a7, where it lost
+        # the word "Press" the quest line had already dropped, and
+        # 1.0.0a29 restates the pairing. That is the claim
+        # TestTheVersionsTheCommentsCredit is anchored on, and the
+        # second version is why it can be: the roll moves the oldest
+        # entries into a file no clone has, so a claim credited to the
+        # entry recording a change goes unreadable the day that entry
+        # ages out of the changelog
         for name, columns in (('CONTROLS_LINE', 60),
                               ('QUEST_CONTROLS_LINE', 79)):
             line = getattr(py_maze, name)
@@ -13908,16 +14042,34 @@ class TestTheVersionsTheCommentsCredit(unittest.TestCase):
     # happened; telling the two apart would mean reading what an entry
     # claims rather than what it pairs, which is prose matching
 
-    # the claim the file carries today, as (constant, count, versions).
-    # The reader above would pass the check below in silence if it came
-    # back empty, and this is what stops it: the claim it was written
-    # for is the one that has to stay in what it finds. A comment
-    # reworded around the same claim still satisfies this, since the
-    # parts are read rather than the sentence, and prose about the claim
-    # does not, since that names the version it was mis-dated to as
-    # well; a claim deliberately taken out of the file is what has to be
-    # written out of here
-    ANCHOR = ('QUEST_CONTROLS_LINE', '79', ('1.0.0a6',))
+    # the claim the two readings below are held to, as
+    # (constant, count, versions). The reader above would pass the
+    # check below in silence if it came back empty, and this is what
+    # stops it: the claim it is anchored on is the one that has to stay
+    # in what it finds. A comment reworded around the same claim still
+    # satisfies this, since the parts are read rather than the sentence,
+    # and prose about the claim does not, since that names the version
+    # it was mis-dated to as well; a claim deliberately taken out of the
+    # file is what has to be written out of here
+    #
+    # It credits an entry CHANGELOG.md itself still carries, which is
+    # what test_the_anchored_claim_credits_an_entry_still_in_the_file
+    # holds it to. The quest line's own claim is the one this class was
+    # written for and is credited to an entry the roll has since moved
+    # into a file .gitignore keeps out of the repository: anchored
+    # there, all three readings skipped in every clone and the pairing
+    # they exist to hold was checked nowhere CI runs
+    #
+    # Two versions, because one is only ever temporary. The entry
+    # recording a change does not get newer, and the roll's window ends
+    # a fixed span back from today, so every such entry leaves the file
+    # eventually - 1.0.0a7 left it in the same run this anchor was
+    # written. The second is the entry that restates the pairing, which
+    # is the shape credited_claim() allows several versions for, and it
+    # is what the readings below fall back to where the first is out of
+    # reach. They are in the order credited_claim() sorts them, which is
+    # a text sort and not an order of versions
+    ANCHOR = ('CONTROLS_LINE', '60', ('1.0.0a29', '1.0.0a7'))
 
     def test_every_version_a_comment_credits_states_the_count(self):
         # the history is read rather than the changelog, because the
@@ -13928,10 +14080,12 @@ class TestTheVersionsTheCommentsCredit(unittest.TestCase):
         # the skip says which file would have answered
         statements = changelog_history()
         _, away = rolled_changelogs()
+        oldest = oldest_changelog_entry()
 
         wrong, reached, unreachable = [], [], []
         for claim in credited_claims(SUITE_PATH):
-            missing = claim_out_of_reach(statements, claim.versions, away)
+            missing = claim_out_of_reach(statements, claim.versions, away,
+                                         oldest)
             if missing:
                 unreachable.append('test_py_maze.py:%d credits %s'
                                    % (claim.number,
@@ -13978,6 +14132,182 @@ class TestTheVersionsTheCommentsCredit(unittest.TestCase):
                       'the %d it found'
                       % (self.ANCHOR[0], self.ANCHOR[1],
                          ' or '.join(self.ANCHOR[2]), len(read)))
+
+    def test_the_anchored_claim_credits_an_entry_still_in_the_file(self):
+        # what keeps the three readings above from going quiet. The roll
+        # moves the oldest entries into a CHANGELOG-<year>.md beside the
+        # changelog and .gitignore keeps that file out of the
+        # repository, so an entry it has taken is readable in the
+        # working copy the roll ran in and in no clone. A claim anchored
+        # on one of those skips everywhere CI runs, honestly and
+        # permanently, and nothing in a passing run says the check has
+        # stopped happening
+        #
+        # So the anchor is held to the window the document itself
+        # covers, and this fails on the first run after the roll
+        # overtakes it. What it asks for is a claim credited to an entry
+        # CHANGELOG.md still carries: move the anchor to one, writing
+        # the comment that carries it where the pairing is asserted, and
+        # the readings above run in a clone again
+        #
+        # This is the whole of what stops the sweep above skipping too.
+        # The sweep passes over a claim out of reach and skips only
+        # where every claim it read was, and the claim pinned by the
+        # test above it is in the file by that test and in reach by this
+        # one
+        carried = {entry.version for entry in changelog_entries()}
+        versions = self.ANCHOR[2]
+
+        self.assertTrue(
+            any(version in carried for version in versions),
+            '%s at %s characters is credited to %s, and the changelog '
+            'carries %s down to %s - everything below that is in a '
+            'rolled file no clone has, so the readings anchored here '
+            'skip wherever this is checked out. Credit the claim to an '
+            'entry still in the file as well, the way a sentence dating '
+            'a change names the entry restating it'
+            % (self.ANCHOR[0], self.ANCHOR[1], ' or '.join(versions),
+               changelog_entries()[0].version, oldest_changelog_entry()))
+
+
+class TestAClaimTheRollHasOvertaken(unittest.TestCase):
+    # why a claim whose entry cannot be read is passed over rather than
+    # reported, and the one case that is reported anyway
+    #
+    # The roll moves the oldest entries into a file .gitignore keeps out
+    # of the repository, so an entry below the window the changelog
+    # covers is readable in the working copy the roll ran in and in no
+    # clone. Absence there says nothing about the claim, and a check
+    # that failed on it would report a true comment as a wrong one.
+    # Absence inside the window says the entry was never written, and
+    # that is a wrong comment wherever it is read
+    #
+    # Read on absence alone the two were one answer, and a comment
+    # crediting a version nobody ever released failed in a checkout
+    # holding its rolled files and skipped in a clone. Every reading
+    # here is of the two checkouts agreeing
+
+    AWAY = ['CHANGELOG-2026.md']
+    OLDEST = '1.0.0a7'
+
+    def written(self, *lines):
+        # a changelog of these lines, read back as oldest_changelog_entry()
+        # reads this project's own
+        #
+        # Args:
+        #     lines: The file's lines, without their endings
+        #
+        # Returns:
+        #     str: The oldest version it carries
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = os.path.join(directory.name, 'CHANGELOG.md')
+        with open(path, 'w', encoding='utf-8') as handle:
+            handle.write('\n'.join(lines) + '\n')
+
+        return oldest_changelog_entry(path)
+
+    def test_a_version_below_the_window_reads_as_one_the_roll_moved(self):
+        missing = claim_out_of_reach({'1.0.0a7': []}, ('1.0.0a6',),
+                                     self.AWAY, self.OLDEST)
+
+        self.assertIsNotNone(missing)
+        self.assertIn('1.0.0a6', missing)
+        self.assertIn('CHANGELOG-2026.md', missing)
+
+    def test_a_version_inside_the_window_is_reported_rather_than_skipped(self):
+        # the whole point of reading the window. 1.0.0a99 stands above
+        # every entry the changelog carries, so the roll cannot have
+        # taken it and an entry that cannot be read was never written
+        self.assertIsNone(claim_out_of_reach({'1.0.0a7': []}, ('1.0.0a99',),
+                                             self.AWAY, self.OLDEST))
+
+    def test_the_oldest_entry_itself_is_inside_the_window(self):
+        # the boundary is read as inclusive: the bottom of the window is
+        # in the document, so an absent entry of that version is as
+        # wrong as one above it
+        self.assertIsNone(claim_out_of_reach({'1.0.0a8': []}, ('1.0.0a7',),
+                                             self.AWAY, self.OLDEST))
+
+    def test_a_claim_naming_a_readable_entry_is_in_reach(self):
+        self.assertIsNone(claim_out_of_reach({'1.0.0a6': []}, ('1.0.0a6',),
+                                             self.AWAY, self.OLDEST))
+
+    def test_nothing_rolled_away_leaves_nothing_to_blame_it_on(self):
+        # a full checkout holds every rolled file, so an entry it cannot
+        # read is an entry nothing wrote
+        self.assertIsNone(claim_out_of_reach({'1.0.0a7': []}, ('1.0.0a6',),
+                                             [], self.OLDEST))
+
+    def test_one_version_inside_the_window_answers_for_the_claim(self):
+        # a sentence dating a change often names the version it replaced
+        # beside the one that made it. Where one of them is a version
+        # the roll cannot have taken, the claim is wrong rather than out
+        # of reach, whatever has happened to the other
+        self.assertIsNone(claim_out_of_reach({'1.0.0a7': []},
+                                             ('1.0.0a6', '1.0.0a99'),
+                                             self.AWAY, self.OLDEST))
+
+    def test_the_counter_is_ordered_by_its_number_and_not_as_text(self):
+        # a text sort puts a12 below a6, which would read an entry the
+        # roll has not reached as one it has
+        self.assertLess(version_order('1.0.0a6'), version_order('1.0.0a12'))
+        self.assertTrue(predates_the_changelog('1.0.0a6', '1.0.0a12'))
+        self.assertFalse(predates_the_changelog('1.0.0a12', '1.0.0a6'))
+
+    def test_the_scheme_before_the_counter_sorts_below_all_of_it(self):
+        # this project reached 3.0.4 under semver and started the
+        # counter at 1.0.0a1 the following month, so a core comparison
+        # alone would put the whole of the older history above the
+        # newer. The counter is the only mark telling the two apart
+        self.assertLess(version_order('3.0.4'), version_order('1.0.0a1'))
+        self.assertTrue(predates_the_changelog('3.0.4', '1.0.0a7'))
+
+    def test_the_pre_release_kinds_sort_under_one_core(self):
+        # the counter is on `a` and has been since it started, so this
+        # is the half of PRERELEASE_ORDER nothing in the file reaches
+        self.assertLess(version_order('1.0.0a9'), version_order('1.0.0b1'))
+        self.assertLess(version_order('1.0.0b9'), version_order('1.0.0rc1'))
+
+    def test_a_string_of_neither_shape_leaves_the_reading_lenient(self):
+        # the lenient answer is the skip, which costs a reading rather
+        # than reporting a comment nobody can check as a wrong one
+        self.assertIsNone(version_order('Unreleased'))
+        self.assertTrue(predates_the_changelog('Unreleased', '1.0.0a7'))
+        self.assertTrue(predates_the_changelog('1.0.0a6', None))
+
+    def test_the_bottom_of_the_window_is_the_last_entry_of_the_file(self):
+        self.assertEqual(self.written('# Changelog',
+                                      '',
+                                      '## [1.0.0a9] - 2026-10-25',
+                                      '',
+                                      '- the newer entry',
+                                      '',
+                                      '## [1.0.0a8] - 2026-10-23',
+                                      '',
+                                      '- the older entry'),
+                         '1.0.0a8')
+
+    def test_the_waiting_entry_is_no_version_of_the_window(self):
+        # `## [Unreleased]` carries no version and stands above the
+        # dated entries rather than below them, so the bottom of the
+        # window is read past it
+        self.assertEqual(self.written('# Changelog',
+                                      '',
+                                      '## [Unreleased]',
+                                      '',
+                                      '- work that earned no version',
+                                      '',
+                                      '## [1.0.0a9] - 2026-10-25',
+                                      '',
+                                      '- the one dated entry'),
+                         '1.0.0a9')
+
+    def test_a_changelog_with_no_entry_at_all_names_no_bottom(self):
+        self.assertIsNone(self.written('# Changelog',
+                                       '',
+                                       'Nothing has been released yet.'))
 
 
 class TestCreditedClaimReading(unittest.TestCase):
@@ -14307,21 +14637,34 @@ class TestChangelogStatementReading(unittest.TestCase):
 
     def test_the_entry_the_anchored_claim_credits_states_it(self):
         # the pair the whole check turns on, read from the entry rather
-        # than from the file: 1.0.0a6 is where the shortening is
-        # recorded, and 1.0.0a7 is the version the comment used to
-        # credit and the one that must not answer for it
+        # than from the file: 1.0.0a7 is where the plain controls line
+        # lost its own word, and 1.0.0a13 is the entry that dates that
+        # change without stating the pairing - the shape that mentions a
+        # claim and must not answer for it
+        #
+        # Only the credited versions this checkout can read are held to
+        # it. A claim credits the entry recording the change and the
+        # entry restating it, and the roll takes the older of those
+        # first, so asking every credited version to answer would fail
+        # in a clone for the one reason a clone is allowed
         name, count, versions = TestTheVersionsTheCommentsCredit.ANCHOR
         statements = changelog_history()
         _, away = rolled_changelogs()
-        missing = claim_out_of_reach(statements, versions, away)
+        missing = claim_out_of_reach(statements, versions, away,
+                                     oldest_changelog_entry())
         if missing:
             self.skipTest(missing)
 
-        for version in versions:
-            self.assertTrue(states_the_count(statements.get(version, ()),
-                                             name, count))
+        read = [version for version in versions if version in statements]
+        self.assertTrue(read)
+        for version in read:
+            self.assertTrue(states_the_count(statements[version],
+                                             name, count),
+                            '%s is credited with %s at %s characters and '
+                            'its entry does not state the pair'
+                            % (version, name, count))
 
-        self.assertFalse(states_the_count(statements.get('1.0.0a7', ()),
+        self.assertFalse(states_the_count(statements.get('1.0.0a13', ()),
                                           name, count))
 
     def test_a_wrapped_statement_is_read_as_one(self):
@@ -14336,12 +14679,14 @@ class TestChangelogStatementReading(unittest.TestCase):
         name, count, versions = TestTheVersionsTheCommentsCredit.ANCHOR
         statements = changelog_history()
         here, away = rolled_changelogs()
-        missing = claim_out_of_reach(statements, versions, away)
+        missing = claim_out_of_reach(statements, versions, away,
+                                     oldest_changelog_entry())
         if missing:
             self.skipTest(missing)
 
         pair = '%s` is %s characters' % (name, count)
-        bullet = [one for one in statements[versions[0]] if pair in one]
+        read = [version for version in versions if version in statements]
+        bullet = [one for one in statements[read[0]] if pair in one]
         lines = [line.strip() for one in [CHANGELOG_PATH] + here
                  for line in read_project_file(one).splitlines()]
 
@@ -17793,9 +18138,10 @@ class TestDrawingStylesDocumented(unittest.TestCase):
                                                 'docs/save-format.md',
                                                 'docs/saving.md'])
 
-    def pages_naming_the_door(self, root=PROJECT_ROOT, pages=None):
-        # every page of the site, and the README, carrying the ascii
-        # door marker in a section that also names a quest
+    def marker_sections(self, root=PROJECT_ROOT, pages=None):
+        # every section of those pages carrying the backticked ascii
+        # door marker, with the heading it stands under and whether it
+        # names a quest
         #
         # The backtick is what narrows this: '#' is a heading, a wall
         # and a comment character, so the marker is read for backticked.
@@ -17803,13 +18149,7 @@ class TestDrawingStylesDocumented(unittest.TestCase):
         # holds down to the pages naming the door at all - the ones
         # read above, the options page, and the exceptions named below,
         # where a save page writes the comment character backticked and
-        # a marker table gives the door a column. The word is no
-        # narrowing today: every section the backticked marker stands
-        # in names a quest as well, so dropping the word test returns
-        # the same pages. It is kept as a guard against a page added
-        # later that writes a backticked '#' in a section about neither,
-        # and it reads for 'quest' alone, which returns the pages
-        # 'quest' or 'box' returned
+        # a marker table gives the door a column
         #
         # The fences are read, the way changelog_entries() reads them:
         # a fenced '## ' opens no section, so an example written inside
@@ -17821,7 +18161,9 @@ class TestDrawingStylesDocumented(unittest.TestCase):
         # A section is a level 2 heading and what follows it, which is
         # what the quest readings above open, with whatever stands
         # above the first heading counted as one: docs/saving.md names
-        # its door there
+        # its door there. The heading's own text is read with the
+        # section under it, so a title naming a quest answers for the
+        # prose below it
         #
         # Args:
         #     root: The checkout to read. This project's unless a test
@@ -17831,36 +18173,101 @@ class TestDrawingStylesDocumented(unittest.TestCase):
         #         This site's unless a test names its own
         #
         # Returns:
-        #     set: Their paths from the repository root, with '/'
-        #     between the folder and the name on every platform
+        #     list: One (page, heading, quest) per section carrying the
+        #     marker, in the order the pages are read. The heading is
+        #     None for whatever stands above the first one, and the
+        #     page's path carries '/' between the folder and the name
+        #     on every platform
 
         if pages is None:
             pages = ['README.md'] + ['docs/%s' % name
                                      for name in published_pages()]
-        found = set()
+        carried = []
         for page in pages:
             path = os.path.join(root, *page.split('/'))
             lines = read_project_file(path).splitlines()
             inside, _ = fenced_lines(lines)
 
-            sections = [[]]
+            sections = [(None, [])]
             for number, line in enumerate(lines, start=1):
                 if number in inside:
                     continue
                 if line.startswith('## '):
-                    sections.append([line[3:]])
+                    sections.append((line[3:], [line[3:]]))
                 else:
-                    sections[-1].append(line)
+                    sections[-1][1].append(line)
 
-            for section in sections:
+            for heading, section in sections:
                 said = ' '.join(' '.join(section).split()).lower()
-                if '`%s`' % py_maze.DOOR_MARKER not in said:
-                    continue
-                if 'quest' in said:
-                    found.add(page)
-                    break
+                if '`%s`' % py_maze.DOOR_MARKER in said:
+                    carried.append((page, heading, 'quest' in said))
 
-        return found
+        return carried
+
+    def pages_naming_the_door(self, root=PROJECT_ROOT, pages=None):
+        # every page of the site, and the README, carrying the ascii
+        # door marker in a section that also names a quest
+        #
+        # The word narrows sections and not pages: it turns away the
+        # Comment Lines section of docs/save-format.md and the Save
+        # file section of docs/CHEATSHEET.md, each of which writes the
+        # comment character backticked and says nothing about a quest,
+        # and both pages are in the set anyway through another section
+        # of their own that names one. So dropping the word test
+        # returns the same pages, and the sections it is already
+        # excluding are those two rather than a page somebody might add
+        # later - which is what
+        # test_the_word_turns_away_the_sections_the_comment_names holds
+        # this to, so the claim is measured rather than asserted here.
+        # It reads for 'quest' alone, which returns the pages 'quest'
+        # or 'box' returned
+        #
+        # Args:
+        #     root: The checkout to read, as marker_sections() takes it
+        #     pages: The pages to read, as marker_sections() takes them
+        #
+        # Returns:
+        #     set: Their paths from the repository root, with '/'
+        #     between the folder and the name on every platform
+
+        return {page for page, _, quest
+                in self.marker_sections(root, pages) if quest}
+
+    # the sections the word test turns away, as the comment over
+    # pages_naming_the_door() names them: the marker is a backticked
+    # comment character in both, and neither says anything about a
+    # quest. Each page is in the set through a second section of its
+    # own, which is why dropping the word test would return the same
+    # pages and why nothing else reports this
+    WORDLESS_MARKER_SECTIONS = (('docs/CHEATSHEET.md', 'Save file'),
+                                ('docs/save-format.md', 'Comment Lines'))
+
+    def test_the_word_turns_away_the_sections_the_comment_names(self):
+        # what the comment over the method says, measured. Release
+        # after release it said the word narrowed nothing because every
+        # section carrying the marker named a quest as well, which the
+        # pages have not borne out since the save format grew a
+        # comment-lines section of its own - and nothing read the
+        # claim, so each correction was prose against prose
+        #
+        # Both halves are held: which sections the word turns away, and
+        # that their pages survive it anyway. A page that stopped being
+        # in the set would be reported by the equality below as well,
+        # and a section that stopped being turned away by nothing at
+        # all
+        turned = tuple(sorted((page, heading) for page, heading, quest
+                              in self.marker_sections() if not quest))
+
+        self.assertEqual(turned, self.WORDLESS_MARKER_SECTIONS,
+                         'the word test turns away a section carrying '
+                         'the marker and naming no quest, and the '
+                         'comment over pages_naming_the_door names the '
+                         'ones it turns away')
+        for page, _ in self.WORDLESS_MARKER_SECTIONS:
+            self.assertIn(page, self.pages_naming_the_door(),
+                          '%s is in the set through another section of '
+                          'its own, which is what makes the word test '
+                          'no narrowing over the pages' % page)
 
     def test_every_page_naming_the_door_is_read_or_accounted_for(self):
         self.assertEqual(
