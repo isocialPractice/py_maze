@@ -34,6 +34,21 @@ rather than in a document on disk.
 
 > 1 earlier entry in `CHANGELOG-2025.md`, newest first.
 
+## [Unreleased]
+
+### Fixed
+
+- **The wrapped-statement reading reports no readable credited version rather
+  than raising on it.** `claim_out_of_reach` answers "in reach" on two paths
+  that leave nothing of the claim readable - a checkout holding every rolled
+  file, and a credited version standing inside the window - so `ANCHOR`
+  crediting an entry nothing has written yet ended
+  `test_a_wrapped_statement_is_read_as_one` in `IndexError: list index out of
+  range` on the first readable version it took. `1.0.0a29` gave
+  `test_the_entry_the_anchored_claim_credits_states_it` the check that there
+  is one and left its sibling without it; both carry it now, and the sibling
+  fails on the line that found none
+
 ## [1.0.0a29] - 2026-12-21
 
 The one claim this file's comments make about how long a constant is was

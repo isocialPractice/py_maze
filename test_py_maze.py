@@ -14686,6 +14686,7 @@ class TestChangelogStatementReading(unittest.TestCase):
 
         pair = '%s` is %s characters' % (name, count)
         read = [version for version in versions if version in statements]
+        self.assertTrue(read)
         bullet = [one for one in statements[read[0]] if pair in one]
         lines = [line.strip() for one in [CHANGELOG_PATH] + here
                  for line in read_project_file(one).splitlines()]
