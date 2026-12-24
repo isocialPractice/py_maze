@@ -48,7 +48,12 @@ do not apply to it: `--width`, `--height`, `--difficulty`, `--algorithm`,
 `--animate` and the in-game hints work on it exactly as they do on a
 generated one, and `--wall-char` and `--open-char` apply to nothing else:
 they say how a file that carries no py_maze header was
-[drawn](scripting.md#loading-a-maze-drawn-by-something-else).
+[drawn](scripting.md#loading-a-maze-drawn-by-something-else), and how one
+this run writes is
+[drawn in turn](scripting.md#writing-a-maze-for-something-else-to-read). A
+picture drawn with any pair but the format's own carries no header and is no
+longer a save file - see
+[what a named pair costs](options.md#what-a-named-pair-costs).
 
 `--seed` is the one of them that is not quite ignored. The grid is in the
 file and is never re-seeded, but what a mode lays *over* that grid is not in

@@ -470,9 +470,9 @@ with the rows past it instead: `cut_marker('end', 3, CUT_BELOW)` reads
 
 | Name | What it does |
 | --- | --- |
-| `write_save(path, grid, collectibles, seed, solution, form, stream, stats, quest, style)` | Write a maze to a file, in either form |
+| `write_save(path, grid, collectibles, seed, solution, form, stream, stats, quest, style, wall, open_cell)` | Write a maze to a file, in either form |
 | `read_save(path, chars, stream)` | Read one back as `(grid, collectibles, seed)` |
-| `save_lines(grid, collectibles, seed)` | The file's lines, without writing them |
+| `save_lines(grid, collectibles, seed, wall, open_cell)` | The file's lines, without writing them |
 | `save_json(grid, collectibles, seed, solution, stats, quest, style)` | The document it would write under `form='json'` |
 | `style_document(style)` | A style as the keys a document carries it under, for the `style` key |
 | `SavedMaze(grid, collectibles, seed, quest)` | What a reader hands back: that triple, with a document's quest beside it |

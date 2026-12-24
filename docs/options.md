@@ -20,7 +20,7 @@ summary: >-
 | `--quest-stages` | | `3` | How many doors a quest shuts the way on with, from `1` to `9` |
 | `--save` | `-o` | | Write the maze to a file so it can be played again, or to standard output as `-` |
 | `--load` | `-l` | | Play the maze saved in a file instead of generating one, or in standard input as `-` |
-| `--wall-char` | | `*` | Character a wall is drawn with in a loaded file that carries no py_maze header |
+| `--wall-char` | | `*` | Character a wall is drawn with in a picture `--load` reads and `--save` writes |
 | `--open-char` | | space | Character an open cell is drawn with in the same |
 | `--style` | | `ascii` | Characters the maze is drawn with: `ascii`, `box` or `block` |
 | `--format` | `-f` | `text` | How the maze is written: `text`, the picture, or `json`, a document |
@@ -36,7 +36,7 @@ reserved by argparse for `--help`. The same goes for `-S` and `-s`: capital
 `-S` solves the maze, lowercase `-s` seeds it, and capital `-A` picks the
 algorithm. The short flag for `--save` is `-o`, as in an output file, since
 `-s` is already the seed. `--wall-char` and `--open-char` have no short
-flags: they are read by a loader rather than typed at a prompt. `-m` is the
+flags: they are a file's characters rather than everyday typing. `-m` is the
 mode; the chase options and `--quest-stages` have no short flags, being
 settings for a mode rather than everyday typing. `--stats` has none either, there being no letter
 left that reads as it: `-s` is the seed and `-S` solves. `--style` has none
@@ -331,9 +331,57 @@ half in one style and half in another.
 
 **A maze is saved in `ascii` whatever it is drawn in.** The save format
 fixes the characters a picture is read back from, so a file drawn with the
-lattice is one `--load` would turn down. `--wall-char` and `--open-char` are
-the other half of that pair: they name the characters a loaded picture is
-read with, where `--style` names the characters one is drawn on screen with.
+lattice is one `--load` would turn down. `--style` names what the screen is
+drawn with; `--wall-char` and `--open-char` name what a *file* is drawn
+with, and they are the only way to change that.
+
+### What a named pair costs
+
+`--wall-char` and `--open-char` name the characters a picture is written
+with as well as the ones it is read with, so a maze can go out in the
+characters it will come back in:
+
+```bash
+python -m py_maze --wall-char '#' --open-char '.' --save drawn.txt
+python -m py_maze --load drawn.txt --wall-char '#' --open-char '.'
+```
+
+**Say it plainly: a picture drawn with anything but the format's own `*` and
+space is no longer a save file.** The `# py_maze save` header is what tells
+a reader the format decides a file's characters, so it can only ever stand
+over a file drawn with them - and py_maze leaves it off rather than writing
+a header that would make `--load` read the file with the wrong characters
+and turn it down. What a named pair writes is a plain picture. Three things
+follow from that, and all three are the point of the option rather than
+faults in it:
+
+- **The file has no header**, so `--load` needs the same two characters
+  named to it again. A reader that is handed the file and not the command
+  line has no way to work out what it was drawn with.
+- **The seed line goes with the header** where the pair could have drawn
+  one. A comment is a line the maze itself could not have drawn, so a
+  picture drawn with `#` carries no seed comment: the reader would read it
+  as a row. Drawn with any other pair - `+` and `.`, say - the seed line is
+  written and read back as usual.
+- **Only the lattice changes.** A collectible is still drawn with `$`, the
+  character the reader looks for, and a document written with `--format
+  json` is the same document whatever the pair: a document carries the grid
+  as JSON, which has no characters to change.
+
+**A pair this maze could not be read back from is refused rather than
+written.** py_maze reads the picture back before it writes it, with the
+characters `--load` would be given, and stops with an option error - status
+`2`, and no file on disk - where what comes back is not the maze that went
+in. Two pairs are refused that way:
+
+| The pair | Why the reader loses the maze |
+| --- | --- |
+| A wall or a cell drawn with `$` | `$` is the collectible marker, so a maze with pickups comes back with them in the wrong places, or with every open cell holding one |
+| A whitespace wall, for a maze with a row of nothing but wall | That row is a blank line, and a reader skips blank lines, so the maze comes back a row short |
+
+The second one is refused for the maze rather than for the pair: a maze
+with no such row round trips through the very pair that is refused here, so
+the reading is what decides and not a rule about characters.
 
 ## Game Modes
 

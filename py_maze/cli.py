@@ -467,18 +467,22 @@ def build_parser():
                              "options do not apply" % STDIO_PATH)
     parser.add_argument("--wall-char", type=maze_char, default=WALL_MARKER,
                         metavar="CHAR",
-                        help="Character a wall is drawn with in a loaded "
-                             "file that carries no py_maze save header, so a "
-                             "maze drawn by another tool can be played "
-                             "(default: %s). A file with the header is read "
-                             "with the characters the format fixes, and a "
-                             "maze is always written with them"
-                             % WALL_MARKER)
+                        help="Character a wall is drawn with in a picture "
+                             "--load reads and --save writes, so a maze "
+                             "drawn by another tool can be played and one "
+                             "can be written for another tool to read "
+                             "(default: %s). A file carrying the py_maze "
+                             "save header is read with the characters the "
+                             "format fixes; a picture written with any "
+                             "other pair carries no header, so it is a "
+                             "picture rather than a save file, and a pair "
+                             "this maze could not be read back from is "
+                             "refused rather than written" % WALL_MARKER)
     parser.add_argument("--open-char", type=maze_char, default=OPEN_MARKER,
                         metavar="CHAR",
                         help="Character an open cell is drawn with in a "
-                             "loaded file that carries no py_maze save "
-                             "header (default: a space)")
+                             "picture read by --load and written by --save "
+                             "(default: a space)")
     parser.add_argument("--style", choices=list(STYLES),
                         default=DEFAULT_STYLE,
                         help="How the maze is drawn: %s (default: %s). A "
@@ -486,8 +490,8 @@ def build_parser():
                              "to %s - what is measured is the stream's "
                              "encoding, not the console's code page - and a "
                              "maze is saved in %s whatever it is drawn in, "
-                             "the format fixing the characters a picture is "
-                             "read back from"
+                             "--wall-char and --open-char being what change "
+                             "the characters a picture is written with"
                              % (style_summary(), DEFAULT_STYLE,
                                 DEFAULT_STYLE, DEFAULT_STYLE))
     parser.add_argument("--format", "-f", choices=list(FORMATS),
@@ -903,9 +907,18 @@ def main():
         try:
             write_save(args.save, maze_grid, collectibles, seed, solution,
                        args.format, stats=measured, quest=content,
-                       style=style)
+                       style=style, wall=args.wall_char,
+                       open_cell=args.open_char)
         except OSError as error:
             fail(error, EXIT_FILE_ERROR)
+        except ValueError as error:
+            # the picture was drawn with what the two character options
+            # asked for, so a picture --load could not read back is an
+            # option this run will not take rather than a file that
+            # would not write. It is reported before anything is drawn,
+            # which is the whole point of refusing it: the alternative
+            # is a file on disk that --load turns down
+            parser.error("--wall-char and --open-char: %s" % error)
 
     # a save file written to standard output is the whole of it, so the
     # maze is not drawn over the top of the file it was just written to

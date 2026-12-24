@@ -237,9 +237,13 @@ from a picture having no header to speak for it:
   maze line, where nothing has read as a maze yet, and
   `unexpected character` on any line after it, where something has.
 
-Nothing about writing changes: a maze is always written with `*`, the space
-and `$`, so a plain picture loaded this way is a py_maze save file the
-moment it is saved again.
+Writing follows the same two options. A run naming neither writes `*`, the
+space and `$`, so a plain picture loaded with the defaults is a py_maze save
+file the moment it is saved again; a run naming a pair writes the picture in
+that pair, and what comes back is a picture rather than a save file - no
+header, and no seed comment where the pair could have drawn the line itself.
+A pair this maze could not be read back from is refused rather than written.
+See [what a named pair costs](options.html#what-a-named-pair-costs).
 
 ## The JSON Document
 
@@ -380,7 +384,10 @@ The key says nothing about the picture a text save draws, which has none.
 That form fixes the characters a picture is read back from, so it is
 written in `ascii` whatever the run was drawing in - the same pairing
 [Drawing Styles](options.html#drawing-styles) sets out from the option's
-side.
+side. `--wall-char` and `--open-char` are what change a picture's own
+characters, and a picture drawn with any pair but the format's own is
+written without a header and is no longer a save file at all: see
+[what a named pair costs](options.html#what-a-named-pair-costs).
 
 `stats` is the one key a run leaves out rather than writing as `null`. The
 others say something about every maze, so `null` is an answer for them; a
@@ -488,6 +495,18 @@ already draws it and let the reader be told: a rectangle of any two
 characters loads under `--wall-char` and `--open-char`, with no header, no
 comments and no fixed markers to honour.
 
+A tool that would rather read than draw can have the picture in its own two
+characters, which is the same pair said to the writer:
+
+```bash
+python -m py_maze --wall-char '#' --open-char '.' --save drawn.txt --quiet
+```
+
+What comes back is a plain picture and not a save file - no header, and no
+seed comment where the pair could have drawn the line itself - so the two
+options have to be named again to read it back. A pair this maze could not
+be read back from is refused rather than written.
+
 ## Reading and Writing It in Code
 
 The same format through the public API. `read_save` and `parse_save` hand
@@ -510,8 +529,8 @@ rows of booleans, `True` for a wall.
 | `py_maze.read_save(path, chars=None, stream=None)` | Read a file, returning `(grid, collectibles, seed)` |
 | `py_maze.parse_save(text, source=None, chars=None)` | The same, from text already in hand. `source` names the file in the error messages |
 | `py_maze.parse_json_save(text, source=None)` | The same again, for a document. `parse_save` calls it for text that opens with `{` |
-| `py_maze.write_save(path, grid, collectibles=(), seed=None, solution=None, form='text', stream=None, stats=None)` | Write a maze to a file, in either form |
-| `py_maze.save_lines(grid, collectibles=(), seed=None)` | The lines `write_save` would write, without writing them |
+| `py_maze.write_save(path, grid, collectibles=(), seed=None, solution=None, form='text', stream=None, stats=None, quest=None, style=None, wall='*', open_cell=' ')` | Write a maze to a file, in either form |
+| `py_maze.save_lines(grid, collectibles=(), seed=None, wall='*', open_cell=' ')` | The lines `write_save` would write, without writing them. Drawn with any pair but the format's own, the picture carries no header; a pair this maze could not be read back from raises `ValueError` |
 | `py_maze.save_json(grid, collectibles=(), seed=None, solution=None, stats=None)` | The document it would write instead, under `form='json'` |
 | `py_maze.picture_chars(wall, open_cell)` | The `chars` map a headerless picture is read with |
 | `py_maze.SaveFileError` | Raised for every refusal above. A `ValueError` |

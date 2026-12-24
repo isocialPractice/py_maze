@@ -1,41 +1,50 @@
 # TODO
 
 Planned work for py_maze, a command-line maze generator and game. Items are
-grouped into themed roadmap sections below; the next 1 to 5 items to work on
-are listed under `## Current`. Completed items are archived automatically
+grouped into themed roadmap sections below; the items to work on next are
+listed under `## Current`, up to the number this folder's
+`.claude/constants.md` allows. Completed items are archived automatically
 into a `## Complete` section at the bottom of this file.
 
 ## Current
 
-- [ ] Make `--wall-char` and `--open-char` apply to writing as well as
-  reading, so a maze can be drawn with the characters it will be read back
-  with, and say plainly in the documentation what that costs: a picture
-  drawn with anything but the format's own characters is no longer a save
-  file
-  - From: Rendering Styles and Character Sets
-- [ ] Refuse a style whose characters a save file could not be read back
-  from, rather than writing a file `parse_save` will turn down
-  - From: Rendering Styles and Character Sets
-- [ ] Pin what the legacy stdio writer's code page actually is, on the
-  `windows-latest` runner the matrix already has.
-  `test_the_section_says_which_code_page_the_legacy_writer_reads` checks
-  that the Drawing Styles paragraph *says* `PYTHONLEGACYWINDOWSSTDIO` and
-  `ANSI code page`, which pins the clause's wording and not its truth: the
-  sentence has now been corrected twice for naming the wrong half of the
-  fallback, and the behaviour it reports is pinned nowhere, so a third
-  misreading would pass the suite exactly as the first two did. A test on
-  the Windows runner could assert the pair directly - put the console's
-  output code page somewhere `GetACP()` is not, run a child with
-  `PYTHONLEGACYWINDOWSSTDIO=1`, and assert its `sys.stdout.encoding` names
-  `cp<GetACP()>` rather than `cp<GetConsoleOutputCP()>`, with a child run
-  without the variable reporting `utf-8` on that same console as the
-  control that keeps a test which refused everything from passing. Measured
-  11-24-26 on conhost at `chcp` 437, 1252 and 65001: `cp1252` on all three
-  with the variable set and `utf-8` on all three without it, so the
-  assertion holds on every code page the two differ on. Skip where
-  `sys.platform` is not `win32` and where no console is attached, leaving
-  the other eleven matrix combinations untouched
-  - From: Rendering Styles and Character Sets
+- [ ] Check that every option `build_parser` defines is tabled on
+  `docs/options.md`, the way the library page's tables are already checked
+  against `__all__`, so an option added without documentation fails
+  - From: The Documentation Site
+- [ ] Check that every status code `py_maze.cli` exports is tabled on
+  `docs/scripting.md` with the same wording the message uses
+  - From: The Documentation Site
+- [ ] Check every link on the site in the suite: an internal link that names
+  no page, and an anchor that names no heading, are both failures worth
+  catching before a reader finds them
+  - From: The Documentation Site
+- [ ] Add anchor links to every heading on a page, so a reader can link to
+  the paragraph they mean rather than to the page it is on
+  - From: The Documentation Site
+- [ ] Add an in-page table of contents to the longer pages, built from their
+  own level 2 headings, fixed beside the text on a wide screen and folded
+  above it on a narrow one
+  - From: The Documentation Site
+- [ ] Add a "copy" control to every code block, so a reader takes a command
+  without selecting it, and leave the block readable with the script turned
+  off
+  - From: The Documentation Site
+- [ ] Add a search over the pages, built from a small index generated at
+  build time rather than from a hosted service, so the site keeps its
+  promise of no dependency and no network call
+  - From: The Documentation Site
+- [ ] Record the site's URL in one place rather than in the README, the
+  manifest and `docs/_config.yml` separately, and check the three agree
+  - From: The Documentation Site
+- [ ] Give the site a page of worked examples: a maze piped through another
+  tool, a maze drawn by a script and played by py_maze, and a maze read out
+  of a document, each runnable as written and each run by the suite
+  - From: The Documentation Site
+- [ ] Add the mazes the site shows as generated images rather than as
+  characters, only where the characters are genuinely hard to read, and keep
+  the text version beside each so a screen reader still reaches it
+  - From: The Documentation Site
 
 ## Fixes and Hardening
 
@@ -401,11 +410,12 @@ No items are currently queued in this section.
 What a maze is drawn with, as opposed to when the screen is redrawn.
 `--style` picks between three styles built out of one `MazeStyle` object,
 which now carries every marker a picture is made of - a mode's own four
-included - and says in a JSON document which of them a run drew with. What
-was left of that work was queued into `## Current` on 12-10-26, so the
-section stands empty until one of those items comes back: the characters a
-maze is written and read back with, and the claim about a console's code
-page that the suite pins by its wording rather than by its truth.
+included - and says in a JSON document which of them a run drew with.
+`--wall-char` and `--open-char` draw the picture a run writes as well as
+the one it reads, a pair this maze could not be read back from is refused,
+and what the legacy stdio writer's code page is is measured on the Windows
+runner rather than quoted in prose - the last three items of this section,
+finished on 12-24-26, so it stands empty until a new one is written.
 New options with the current output unchanged, so completing an item here
 advances the version counter by one and the changelog entry says the change
 added an option.
@@ -414,35 +424,9 @@ added an option.
 
 The site in `docs/`, now that it exists: the pages it is still missing, the
 ways it can be read better, and the checks that keep it honest. None of
-these move the version.
-
-- [ ] Add a search over the pages, built from a small index generated at
-  build time rather than from a hosted service, so the site keeps its
-  promise of no dependency and no network call
-- [ ] Add a "copy" control to every code block, so a reader takes a command
-  without selecting it, and leave the block readable with the script turned
-  off
-- [ ] Add anchor links to every heading on a page, so a reader can link to
-  the paragraph they mean rather than to the page it is on
-- [ ] Add an in-page table of contents to the longer pages, built from their
-  own level 2 headings, fixed beside the text on a wide screen and folded
-  above it on a narrow one
-- [ ] Check every link on the site in the suite: an internal link that names
-  no page, and an anchor that names no heading, are both failures worth
-  catching before a reader finds them
-- [ ] Check that every option `build_parser` defines is tabled on
-  `docs/options.md`, the way the library page's tables are already checked
-  against `__all__`, so an option added without documentation fails
-- [ ] Check that every status code `py_maze.cli` exports is tabled on
-  `docs/scripting.md` with the same wording the message uses
-- [ ] Add the mazes the site shows as generated images rather than as
-  characters, only where the characters are genuinely hard to read, and keep
-  the text version beside each so a screen reader still reaches it
-- [ ] Give the site a page of worked examples: a maze piped through another
-  tool, a maze drawn by a script and played by py_maze, and a maze read out
-  of a document, each runnable as written and each run by the suite
-- [ ] Record the site's URL in one place rather than in the README, the
-  manifest and `docs/_config.yml` separately, and check the three agree
+these move the version. All ten of them were queued into `## Current` on
+12-24-26, so the section stands empty until one of them comes back or a new
+one is written.
 
 ## Documentation and Chores
 
@@ -4069,5 +4053,34 @@ None of these move the version.
     which `test_the_claim_the_file_carries_is_one_of_the_claims_read`
     already pins - is another that needs no version comparison at all
   - From: Code Review Override - the sweep comment's section claim, and an anchor no clone can read
+- [x] Make `--wall-char` and `--open-char` apply to writing as well as
+  reading, so a maze can be drawn with the characters it will be read back
+  with, and say plainly in the documentation what that costs: a picture
+  drawn with anything but the format's own characters is no longer a save
+  file
+  - From: Rendering Styles and Character Sets
+- [x] Refuse a style whose characters a save file could not be read back
+  from, rather than writing a file `parse_save` will turn down
+  - From: Rendering Styles and Character Sets
+- [x] Pin what the legacy stdio writer's code page actually is, on the
+  `windows-latest` runner the matrix already has.
+  `test_the_section_says_which_code_page_the_legacy_writer_reads` checks
+  that the Drawing Styles paragraph *says* `PYTHONLEGACYWINDOWSSTDIO` and
+  `ANSI code page`, which pins the clause's wording and not its truth: the
+  sentence has now been corrected twice for naming the wrong half of the
+  fallback, and the behaviour it reports is pinned nowhere, so a third
+  misreading would pass the suite exactly as the first two did. A test on
+  the Windows runner could assert the pair directly - put the console's
+  output code page somewhere `GetACP()` is not, run a child with
+  `PYTHONLEGACYWINDOWSSTDIO=1`, and assert its `sys.stdout.encoding` names
+  `cp<GetACP()>` rather than `cp<GetConsoleOutputCP()>`, with a child run
+  without the variable reporting `utf-8` on that same console as the
+  control that keeps a test which refused everything from passing. Measured
+  11-24-26 on conhost at `chcp` 437, 1252 and 65001: `cp1252` on all three
+  with the variable set and `utf-8` on all three without it, so the
+  assertion holds on every code page the two differ on. Skip where
+  `sys.platform` is not `win32` and where no console is attached, leaving
+  the other eleven matrix combinations untouched
+  - From: Rendering Styles and Character Sets
 
 </details>

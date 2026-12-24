@@ -25,7 +25,11 @@ could never fill.
 
 A picture carrying no header at all is read too, with the characters it is
 drawn with named by :func:`picture_chars`, so a maze drawn by another tool
-can be played, solved and saved as a py_maze file.
+can be played, solved and saved as a py_maze file. The same two characters
+draw the picture :func:`save_lines` writes, so a maze can go out in the
+characters it will be read back with - and a picture drawn with any pair
+but the format's own is written without the header, there being no header
+that could stand over it truthfully.
 
 Either form is read from standard input and written to standard output
 under the name :data:`STDIO_PATH`, so py_maze can sit in the middle of a
@@ -235,23 +239,123 @@ def reading_order(cells):
     return sorted(cells, key=lambda cell: (cell[1], cell[0]))
 
 
-def save_lines(grid, collectibles=(), seed=None):
+def picture_unreadable(lines, grid, collectibles, wall, open_cell):
+    # say why a picture drawn with these two characters would not read
+    # back as this maze, or None where it reads back as exactly that
+    #
+    # parse_save is the only authority on the question, and a pair of
+    # characters is not enough to answer it on its own: what breaks a
+    # reading is a row the maze happens to have. A row drawn entirely in
+    # a whitespace wall is a blank line, which the reader skips, so the
+    # same pair that loses a row of one maze round trips another whose
+    # rows all carry an opening. So the picture is read before it is
+    # written, with the characters --load would have to be given to read
+    # it, and what comes back is compared with what went in.
+    #
+    # Args:
+    #     lines: The picture, as save_lines has just built it
+    #     grid: The maze it was drawn from
+    #     collectibles: The cells holding a collectible
+    #     wall: Character a wall was drawn with
+    #     open_cell: Character an open cell was drawn with
+    #
+    # Returns:
+    #     str: What the reader made of it, or None where it reads back
+
+    # every answer names the pair, so the one thing a caller has to
+    # change is in the message whichever way the reading went wrong
+    drawn = ("a picture of this maze drawn with '%s' and '%s' "
+             % (wall, open_cell))
+
+    try:
+        read = parse_save('\n'.join(lines),
+                          chars=picture_chars(wall, open_cell))
+    except SaveFileError as error:
+        return "%sis not one the reader takes - %s" % (drawn, error)
+
+    if read.grid != grid:
+        return "%sreads back as a different maze" % drawn
+
+    # the collectible marker is the format's own whatever the two
+    # characters are, so a wall or a cell drawn with it is a picture
+    # that loses its pickups or invents them
+    if read.collectibles != set(collectibles):
+        return ("%sreads back with %d collectible(s) rather than %d"
+                % (drawn, len(read.collectibles), len(set(collectibles))))
+
+    return None
+
+
+def save_lines(grid, collectibles=(), seed=None, wall=WALL_MARKER,
+               open_cell=OPEN_MARKER):
     """Write a maze out as the picture of it, under a short header.
+
+    The two characters are the ones the picture is drawn with, and they
+    decide whether what comes back is a save file at all.
+    :data:`SAVE_CHARS` names the pair the format fixes, which is the
+    pair a caller naming neither draws with: that picture is a save
+    file and carries the ``# py_maze save`` header. Drawn with any
+    other pair it is a plain picture and carries no header, because the
+    header is what tells :func:`parse_save` to read a file with the
+    format's own characters - a header over a picture drawn with
+    something else names a file the reader would turn down. What a
+    caller gets instead is the picture alone, which ``--load`` reads
+    back once the same two characters are named to it.
 
     Args:
         grid: 2D list of booleans (True = wall, False = path)
         collectibles: Cells holding a collectible
         seed: Seed the maze was generated from, recorded as a comment
-            when it is known
+            when it is known and when the picture has room for one. A
+            picture drawn with '#' has no comment lines in it - that
+            being a line the maze itself could have drawn - so the
+            seed is left out rather than written where it would read
+            as a row
+        wall: Character a wall is drawn with
+        open_cell: Character an open cell is drawn with
 
     Returns:
         list: One string per line of the file
+
+    Raises:
+        ValueError: If the two characters are the same, or if the
+            picture they draw is not one :func:`parse_save` reads back
+            as this maze
     """
 
-    lines = [SAVE_HEADER]
-    if seed is not None:
+    if wall == open_cell:
+        raise ValueError("the wall and open characters are both '%s'" % wall)
+
+    # the pair the save format fixes, and so the only pair a save
+    # header may stand over
+    own = wall == WALL_MARKER and open_cell == OPEN_MARKER
+
+    # every other marker a picture carries is the format's own: the
+    # pickup is drawn with the character the reader looks for, and
+    # nothing else a style draws reaches a file at all
+    drawn = ASCII_STYLE._replace(wall=wall, open_cell=open_cell)
+
+    lines = []
+    if own:
+        lines.append(SAVE_HEADER)
+    # the same test parse_save applies when it decides whether a line
+    # beginning with '#' is a comment or a row of the maze
+    if seed is not None and '#' not in (wall, open_cell):
         lines.append("# seed: %s" % seed)
-    lines.extend(maze_lines(grid, collectible_overlay(collectibles)))
+    lines.extend(maze_lines(grid, collectible_overlay(collectibles, drawn),
+                            drawn))
+
+    if not own:
+        # a picture drawn with the format's own characters is a save
+        # file, and the suite reads one back on every other path
+        # through this module. A picture drawn with anything else is
+        # only as readable as the reader says it is, so the reader is
+        # asked - and the cost of asking falls on the run that wanted
+        # something unusual rather than on every save
+        refused = picture_unreadable(lines, grid, collectibles, wall,
+                                     open_cell)
+        if refused:
+            raise ValueError(refused)
 
     return lines
 
@@ -371,7 +475,7 @@ def save_json(grid, collectibles=(), seed=None, solution=None, stats=None,
 
 def write_save(path, grid, collectibles=(), seed=None, solution=None,
                form=DEFAULT_FORMAT, stream=None, stats=None, quest=None,
-               style=None):
+               style=None, wall=WALL_MARKER, open_cell=OPEN_MARKER):
     """Save a maze so it can be replayed with --load.
 
     Args:
@@ -393,14 +497,22 @@ def write_save(path, grid, collectibles=(), seed=None, solution=None,
             and cannot say which item opens it, so a quest maze saved
             as a picture is the plain maze under it
         style: The style the run drew with, which only the JSON form
-            records. A picture is written with the characters the
-            format fixes whatever a run is drawing in, so the one it
-            was drawn with is a thing a document says and a file of
-            the other form has no room to
+            records. A picture is written with the two characters
+            below whatever a run is drawing in, so the style it was
+            drawn with is a thing a document says and a file of the
+            other form has no room to
+        wall: Character a wall is drawn with in the picture form, the
+            format's own by default
+        open_cell: Character an open cell is drawn with in the picture
+            form, the format's own by default. Named with any other
+            pair, the picture is no longer a save file and carries no
+            header - see :func:`save_lines`, which draws it
 
     Raises:
         OSError: If the file cannot be written
-        ValueError: If no format goes by that name
+        ValueError: If no format goes by that name, or if the two
+            characters draw a picture :func:`parse_save` would not read
+            back as this maze
     """
 
     if form not in FORMATS:
@@ -410,7 +522,8 @@ def write_save(path, grid, collectibles=(), seed=None, solution=None,
         text = save_json(grid, collectibles, seed, solution, stats, quest,
                          style)
     else:
-        text = '\n'.join(save_lines(grid, collectibles, seed))
+        text = '\n'.join(save_lines(grid, collectibles, seed, wall,
+                                   open_cell))
 
     if path == STDIO_PATH:
         if stream is None:

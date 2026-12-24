@@ -11397,14 +11397,19 @@ class TestPlainPicture(MainRunner, unittest.TestCase):
 
         self.assertIn(py_maze.SOLUTION_MARKER, self.maze_of(output))
 
-    def test_a_plain_picture_saves_as_a_py_maze_file(self):
+    def test_a_plain_picture_goes_back_out_as_it_came_in(self):
+        # the two characters name what a picture is written with as
+        # well as what it is read with, so a maze loaded as this one
+        # was is saved as this one was - and carries no save header,
+        # the header being what says the format fixes a file's
+        # characters. TestWritingThePictureBack covers that pair of
+        # claims; this is the one run that reads and writes in a row
         output, _ = self.run_main(['--load', self.path, '--wall-char', '#',
                                    '--open-char', '.', '-o',
                                    py_maze.STDIO_PATH])
 
         self.assertEqual(output.splitlines(),
-                         [py_maze.SAVE_HEADER, "* *****", "*     *",
-                          "***** *"])
+                         ["#.#####", "#.....#", "#####.#"])
 
     def test_the_header_fixes_the_characters_whatever_is_asked_for(self):
         # a file that says it is a py_maze save file is read as one
@@ -11422,6 +11427,244 @@ class TestPlainPicture(MainRunner, unittest.TestCase):
 
         self.assertIn("'.'", str(caught.exception))
         self.assertIn('line 2', str(caught.exception))
+
+
+class TestWritingThePictureBack(MainRunner, unittest.TestCase):
+    # --wall-char and --open-char name the characters a picture is
+    # written with as well as the ones it is read with, so a maze can
+    # go out in the characters it will come back in. The header is what
+    # the pair costs: it says the format decides a file's characters,
+    # so it can only ever stand over the format's own pair, and a
+    # picture drawn with any other is a picture rather than a save file
+
+    PLAIN = "#.#####\n#.....#\n#####.#\n"
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.path = os.path.join(self.directory.name, 'plain.txt')
+        with open(self.path, 'w', encoding='utf-8') as handle:
+            handle.write(self.PLAIN)
+
+    def written(self, path):
+        # Returns:
+        #     list: The lines of the file at that path
+        with open(path, encoding='utf-8') as handle:
+            return handle.read().splitlines()
+
+    def maze(self, width=4, height=4, seed=7):
+        # Returns:
+        #     list: A grid to draw, the same one every time it is asked
+        #     for, so a picture of it can be compared with a picture of
+        #     it
+        return py_maze.MazeGenerator(width, height, seed=seed).generate()
+
+    def test_the_format_s_own_pair_still_writes_a_save_file(self):
+        # the pair a run naming neither option draws with, which is the
+        # whole of what py_maze wrote before either option reached the
+        # writer
+        lines = py_maze.save_lines(self.maze(), seed=7)
+
+        self.assertEqual(lines[0], py_maze.SAVE_HEADER)
+        self.assertEqual(lines[1], '# seed: 7')
+
+    def test_another_pair_draws_the_picture_with_it(self):
+        lines = py_maze.save_lines(self.maze(), wall='#', open_cell='.')
+
+        self.assertEqual(set(''.join(lines)), {'#', '.'})
+
+    def test_another_pair_carries_no_save_header(self):
+        # the header says the format fixes the characters, so a header
+        # over a picture drawn with something else names a file the
+        # reader would turn down
+        lines = py_maze.save_lines(self.maze(), seed=7, wall='#',
+                                   open_cell='.')
+
+        self.assertNotIn(py_maze.SAVE_HEADER, lines)
+
+    def test_the_picture_reads_back_as_the_maze_that_was_drawn(self):
+        grid = self.maze()
+        lines = py_maze.save_lines(grid, wall='#', open_cell='.')
+
+        read, _, _ = py_maze.parse_save('\n'.join(lines),
+                                        chars=py_maze.picture_chars('#', '.'))
+
+        self.assertEqual(read, grid)
+
+    def test_the_seed_is_recorded_where_the_picture_leaves_room(self):
+        # a comment is a line the maze could not have drawn, and a maze
+        # drawn with '+' and '.' could not have drawn one
+        lines = py_maze.save_lines(self.maze(), seed=11, wall='+',
+                                   open_cell='.')
+
+        self.assertEqual(lines[0], '# seed: 11')
+        self.assertEqual(
+            py_maze.parse_save('\n'.join(lines),
+                               chars=py_maze.picture_chars('+', '.')).seed, 11)
+
+    def test_the_seed_is_left_out_where_the_maze_draws_with_the_marker(self):
+        # '#' is the comment marker, so a picture drawn with it has no
+        # comment lines in it: the reader would read the seed line as a
+        # row of the maze, and the file would be refused over a line
+        # that was only ever a note
+        lines = py_maze.save_lines(self.maze(), seed=11, wall='#',
+                                   open_cell='.')
+
+        self.assertNotIn('# seed: 11', lines)
+        self.assertIsNone(
+            py_maze.parse_save('\n'.join(lines),
+                               chars=py_maze.picture_chars('#', '.')).seed)
+
+    def test_a_pickup_is_drawn_with_the_character_the_reader_looks_for(self):
+        # the two options name the lattice; everything else a picture
+        # carries is the format's own, the pickup included
+        lines = py_maze.save_lines(self.maze(), collectibles=[(1, 1)],
+                                   wall='#', open_cell='.')
+
+        self.assertIn(py_maze.COLLECTIBLE_MARKER, ''.join(lines))
+
+    def test_a_run_writes_the_picture_in_the_characters_it_named(self):
+        output, _ = self.run_main(['--load', self.path, '--wall-char', '#',
+                                   '--open-char', '.', '-o',
+                                   py_maze.STDIO_PATH])
+
+        self.assertEqual(output.splitlines(),
+                         ['#.#####', '#.....#', '#####.#'])
+
+    def test_a_written_picture_loads_back_with_the_same_two_options(self):
+        # the round trip the pair exists for: out in one run and back
+        # in the next, with neither run naming a header it could not
+        # have written
+        written = os.path.join(self.directory.name, 'out.txt')
+        self.run_main(['--load', self.path, '-q', '--wall-char', '#',
+                       '--open-char', '.', '-o', written])
+
+        output, _ = self.run_main(['--load', written, '-q', '--wall-char',
+                                   '#', '--open-char', '.'])
+
+        self.assertEqual(self.maze_of(output), "* *****\n*     *\n***** *")
+
+    def test_a_run_naming_neither_option_writes_a_save_file(self):
+        written = os.path.join(self.directory.name, 'save.txt')
+        self.run_main(['--load', self.path, '-q', '--wall-char', '#',
+                       '--open-char', '.', '-o', written])
+        plain = self.written(written)
+
+        self.run_main(['--width', '4', '--height', '4', '--seed', '7', '-q',
+                       '-o', written])
+
+        self.assertNotIn(py_maze.SAVE_HEADER, plain)
+        self.assertEqual(self.written(written)[0], py_maze.SAVE_HEADER)
+
+    def test_a_document_is_the_same_document_whatever_the_pair(self):
+        # the two options are about a picture: a document carries the
+        # grid as JSON, which has no characters to change
+        written = os.path.join(self.directory.name, 'maze.json')
+        self.run_main(['--width', '4', '--height', '4', '--seed', '7', '-q',
+                       '-f', 'json', '-o', written])
+        plain = self.written(written)
+
+        self.run_main(['--width', '4', '--height', '4', '--seed', '7', '-q',
+                       '-f', 'json', '--wall-char', '#', '--open-char', '.',
+                       '-o', written])
+
+        self.assertEqual(self.written(written), plain)
+
+
+class TestAPairTheReaderWouldTurnDown(MainRunner, unittest.TestCase):
+    # the other half of writing in a named pair: some pairs draw a
+    # picture the reader cannot make this maze out of again, and the
+    # answer is to refuse the pair rather than to write a file --load
+    # turns down
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+
+    def maze(self, width=4, height=4, seed=7):
+        # Returns:
+        #     list: A grid to draw
+        return py_maze.MazeGenerator(width, height, seed=seed).generate()
+
+    def test_a_wall_drawn_with_the_pickup_marker_is_refused(self):
+        # the pickup is drawn with the format's own marker, so a wall
+        # drawn with it reads back as a wall where a pickup was
+        with self.assertRaises(ValueError) as caught:
+            py_maze.save_lines(self.maze(), collectibles=[(1, 1)],
+                               wall=py_maze.COLLECTIBLE_MARKER,
+                               open_cell='.')
+
+        self.assertIn('different maze', str(caught.exception))
+        self.assertIn(py_maze.COLLECTIBLE_MARKER, str(caught.exception))
+
+    def test_a_cell_drawn_with_the_pickup_marker_is_refused(self):
+        # read back, every open cell of it is a pickup
+        with self.assertRaises(ValueError) as caught:
+            py_maze.save_lines(self.maze(), collectibles=[(1, 1)], wall='#',
+                               open_cell=py_maze.COLLECTIBLE_MARKER)
+
+        self.assertIn('collectible', str(caught.exception))
+
+    def test_a_row_the_reader_would_read_as_blank_is_refused(self):
+        # a row drawn entirely in a whitespace wall is a blank line,
+        # which the reader skips, so the maze comes back a row short
+        walled = grid_from_strings(['*****', '*   *', '*****'])
+
+        with self.assertRaises(ValueError) as caught:
+            py_maze.save_lines(walled, wall=' ', open_cell='.')
+
+        self.assertIn('different maze', str(caught.exception))
+
+    def test_the_same_pair_is_written_for_a_maze_it_reads_back(self):
+        # the refusal is about this maze and this pair together, not
+        # about the pair: a maze with no row the reader would lose
+        # round trips through the very pair the maze above is refused
+        # for, and refusing it would be refusing a file that works
+        opened = grid_from_strings([' ****', '*   *', '**** '])
+        lines = py_maze.save_lines(opened, wall=' ', open_cell='.')
+
+        read, _, _ = py_maze.parse_save('\n'.join(lines),
+                                        chars=py_maze.picture_chars(' ', '.'))
+
+        self.assertEqual(read, opened)
+
+    def test_one_character_cannot_stand_for_both_in_the_writer_either(self):
+        with self.assertRaises(ValueError) as caught:
+            py_maze.save_lines(self.maze(), wall='#', open_cell='#')
+
+        self.assertIn("both '#'", str(caught.exception))
+
+    def test_a_run_is_refused_before_the_file_is_written(self):
+        # the whole of what the refusal buys: nothing on disk for
+        # --load to turn down later
+        path = os.path.join(self.directory.name, 'refused.txt')
+        code, message, _ = self.run_main_failing(
+            ['--width', '4', '--height', '4', '--seed', '7',
+             '--collectibles', '3', '--wall-char',
+             py_maze.COLLECTIBLE_MARKER, '--open-char', '.', '-o', path])
+
+        self.assertEqual(code, py_maze.EXIT_USAGE)
+        self.assertIn('--wall-char and --open-char', message)
+        self.assertFalse(os.path.exists(path))
+
+    def test_write_save_refuses_before_it_opens_the_file(self):
+        path = os.path.join(self.directory.name, 'refused.txt')
+
+        with self.assertRaises(ValueError):
+            py_maze.write_save(path, self.maze(), collectibles=[(1, 1)],
+                               wall=py_maze.COLLECTIBLE_MARKER,
+                               open_cell='.')
+
+        self.assertFalse(os.path.exists(path))
+
+    def test_the_format_s_own_pair_is_never_refused(self):
+        # a save file is read with the characters the format fixes, so
+        # the pair that writes one is readable by construction and the
+        # reading is never asked for
+        with mock.patch.object(py_maze.saves, 'parse_save') as reader:
+            py_maze.save_lines(self.maze(), collectibles=[(1, 1)], seed=7)
+
+        self.assertEqual(reader.call_count, 0)
 
 
 class TestMainInterrupt(unittest.TestCase):
@@ -17914,6 +18157,142 @@ class TestStyleOption(MainRunner, unittest.TestCase):
         self.assertIs(game.style, py_maze.BOX_DRAWING_STYLE)
 
 
+class TestTheLegacyWriterReadsTheAnsiCodePage(unittest.TestCase):
+    # the one claim the Drawing Styles paragraph makes that the suite
+    # pinned only by its wording. `PYTHONLEGACYWINDOWSSTDIO=1` puts the
+    # legacy stdio writer back in front of the console, and the
+    # paragraph says that writer names the process's ANSI code page
+    # rather than the console's output code page - so `chcp` decides no
+    # more there than it does on a console. The sentence has been
+    # corrected twice for naming the wrong half of that fallback, and
+    # `test_the_section_says_which_code_page_the_legacy_writer_reads`
+    # checks that the paragraph *says* the pair rather than that the
+    # pair is true, which a third misreading would pass exactly as the
+    # first two did.
+    #
+    # This asserts the behaviour. The console's output code page is put
+    # somewhere GetACP() is not, a child is run over that console with
+    # the variable set, and its `sys.stdout.encoding` is read: it names
+    # cp<GetACP()> where the paragraph is right and cp<the console's>
+    # where it is wrong. A second child over the same console without
+    # the variable is the control that keeps a reading which refused
+    # everything from passing: CPython writes to a console through
+    # WriteConsoleW, so that one names utf-8 whatever `chcp` is.
+    #
+    # Measured 11-24-26 on conhost at `chcp` 437, 1252 and 65001:
+    # cp1252 on all three with the variable and utf-8 on all three
+    # without it, so the pair holds on every code page the two differ
+    # on. Everything here is Windows and a console: the other eleven
+    # combinations of the matrix skip, and so does a Windows run with
+    # no console attached, there being no console code page to move
+    #
+    # The child writes its answer to a file rather than to its own
+    # standard output, because its standard output is the console the
+    # measurement is about: a pipe would not be one, and the legacy
+    # writer only ever stands in front of a console
+
+    CANDIDATE_CODE_PAGES = (437, 850, 65001, 1252)
+
+    # what the child prints where it will not disturb the console it is
+    # writing over
+    CHILD = ("import sys\n"
+             "with open(sys.argv[1], 'w', encoding='ascii') as handle:\n"
+             "    handle.write(sys.stdout.encoding or '')\n")
+
+    def setUp(self):
+        if sys.platform != 'win32':
+            self.skipTest('the legacy stdio writer is Windows only')
+
+        import ctypes
+
+        self.kernel32 = ctypes.windll.kernel32
+
+        # GetConsoleOutputCP answers 0 where no console is attached,
+        # and it is the figure this moves, so it is the one thing
+        # worth asking. GetConsoleWindow would answer the same
+        # question and hand back a handle, which ctypes reads back
+        # through a C int
+        self.was = self.kernel32.GetConsoleOutputCP()
+        if not self.was:
+            self.skipTest('no console is attached, so there is no console '
+                          'output code page for this to move')
+
+        self.acp = self.kernel32.GetACP()
+
+        self.addCleanup(self.kernel32.SetConsoleOutputCP, self.was)
+
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+
+    def console_code_page_away_from_the_ansi_one(self):
+        # move the console's output code page to one GetACP() does not
+        # name, so the two answers the paragraph is about are different
+        # strings
+        #
+        # Returns:
+        #     int: The code page the console is now on
+
+        for page in self.CANDIDATE_CODE_PAGES:
+            if page == self.acp:
+                continue
+            if self.kernel32.SetConsoleOutputCP(page):
+                return page
+
+        self.skipTest('no console output code page this console takes is '
+                      'one GetACP() does not already name')
+
+    def encoding_of_a_child_over_the_console(self, legacy):
+        # Args:
+        #     legacy: Whether to set PYTHONLEGACYWINDOWSSTDIO for it
+        #
+        # Returns:
+        #     str: What the child read out of sys.stdout.encoding,
+        #     lower cased
+
+        answer = os.path.join(self.directory.name,
+                              'legacy.txt' if legacy else 'plain.txt')
+
+        environment = dict(os.environ)
+        # it would decide the encoding before either half of this does
+        environment.pop('PYTHONIOENCODING', None)
+        if legacy:
+            environment['PYTHONLEGACYWINDOWSSTDIO'] = '1'
+        else:
+            environment.pop('PYTHONLEGACYWINDOWSSTDIO', None)
+
+        # the console's own screen buffer, which is a console handle
+        # whatever this process's standard output happens to be
+        with open('CONOUT$', 'w') as console:
+            finished = subprocess.run(
+                [sys.executable, '-c', self.CHILD, answer],
+                cwd=PROJECT_ROOT, env=environment, stdout=console,
+                stderr=subprocess.PIPE, universal_newlines=True)
+
+        self.assertEqual(finished.returncode, 0, finished.stderr)
+
+        with open(answer, encoding='ascii') as handle:
+            return handle.read().strip().lower()
+
+    def test_the_legacy_writer_names_the_ansi_code_page(self):
+        page = self.console_code_page_away_from_the_ansi_one()
+
+        said = self.encoding_of_a_child_over_the_console(legacy=True)
+
+        self.assertEqual(said, 'cp%d' % self.acp)
+        self.assertNotEqual(said, 'cp%d' % page)
+
+    def test_the_same_console_without_the_variable_names_utf_8(self):
+        # the control. Without it a reading that answered 'cp1252' to
+        # everything - a child that never started, a handle that was
+        # never a console - would pass the test above on a machine
+        # whose ANSI code page is 1252, which is most of them
+        self.console_code_page_away_from_the_ansi_one()
+
+        said = self.encoding_of_a_child_over_the_console(legacy=False)
+
+        self.assertEqual(said, 'utf-8')
+
+
 class TestDrawingStylesDocumented(unittest.TestCase):
     # every page of the site is opened here, for four readings, and the
     # readings are what the class is:
@@ -18015,7 +18394,14 @@ class TestDrawingStylesDocumented(unittest.TestCase):
         # cp1252 and both walls fall back though cp437 carries them, on
         # a handle reporting isatty true. So naming the writer and not
         # naming the code page it reads is the shape of the mistake,
-        # and it is the pair that is pinned
+        # and it is the pair that is pinned.
+        #
+        # This reads the wording and nothing else. What the pair says
+        # is true of the writer is pinned by
+        # TestTheLegacyWriterReadsTheAnsiCodePage, which runs a child
+        # over a console put somewhere GetACP() is not and reads the
+        # encoding back - so a third misreading of this sentence fails
+        # there as well as reading wrongly here
         said = self.section()
 
         self.assertIn('PYTHONLEGACYWINDOWSSTDIO', said)

@@ -22,8 +22,8 @@ summary: >-
 | `--quest-stages` | | `3` | `1` to `9`, quest mode only |
 | `--save` | `-o` | | a file, or `-` for standard output |
 | `--load` | `-l` | | a file, or `-` for standard input |
-| `--wall-char` | | `*` | one character, headerless files only |
-| `--open-char` | | space | one character, headerless files only |
+| `--wall-char` | | `*` | one character, a picture's own rather than the screen's |
+| `--open-char` | | space | one character, and a pair but `*` and space writes no header |
 | `--style` | | `ascii` | `ascii`, `box`, `block` |
 | `--format` | `-f` | `text` | `text`, `json` |
 | `--solve` | `-S` | off | flag |
@@ -71,6 +71,7 @@ py_maze --load maze.txt --animate        # watch the search instead
 py_maze -q -f json                       # a document, nothing else
 py_maze --seed 2024 --save - | py_maze --load - --solve
 py_maze --load drawn.txt --wall-char '#' --open-char '.' --quiet
+py_maze --wall-char '#' --open-char '.' -o drawn.txt   # and back out again
 py_maze --mode chase                     # something follows you halfway in
 py_maze -m chase --chase-point 20 --chase-speed 5
 py_maze --mode quest                     # doors, boxes and a guide

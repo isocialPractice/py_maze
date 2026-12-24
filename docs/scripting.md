@@ -168,14 +168,48 @@ end
 ```
 
 The two options default to the characters py_maze draws with, so a save file
-with its header cut off loads with no options at all. They apply to reading
-only: a maze is always written with `*`, the space and `$`, which is why the
-picture above comes back in py_maze's own characters and can be re-saved,
-solved or played like any other maze.
+with its header cut off loads with no options at all. The picture above comes
+back in py_maze's own characters because that is what the *screen* is drawn
+with - `--style` is what changes that - and the maze can be re-saved, solved
+or played like any other.
 
 A file carrying the header is read with the characters the format fixes,
 whatever the options say. The header settles the question, and the options
 are for the file that has nobody to speak for it.
+
+## Writing a Maze for Something Else to Read
+
+The same two options name the characters a picture is *written* with, so the
+maze can go out in the characters the other tool reads:
+
+```bash
+python -m py_maze --wall-char '#' --open-char '.' --save drawn.txt --quiet
+```
+
+**`drawn.txt`:**
+
+```
+#.#####
+#.....#
+#####.#
+```
+
+**A picture drawn with anything but `*` and the space is no longer a save
+file.** The `# py_maze save` header says the format decides a file's
+characters, so py_maze writes no header over a picture drawn with any other
+pair rather than writing one `--load` would then read with the wrong
+characters and turn down. The file above loads back under the same two
+options and under nothing else, and it carries no seed comment, a comment
+being a line a maze drawn with the comment character could have drawn
+itself. A collectible is still `$`, and
+`--format json` is unaffected: a document carries the grid as JSON, which has
+no characters to change.
+
+A pair this maze could not be read back from is refused rather than written:
+py_maze reads the picture back before writing it and exits `2` with nothing
+on disk where what comes back is not the maze that went in. See
+[what a named pair costs](options.md#what-a-named-pair-costs) for the two
+pairs that are refused and why.
 
 ## Status Codes
 
