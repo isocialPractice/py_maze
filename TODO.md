@@ -46,101 +46,6 @@ into a `## Complete` section at the bottom of this file.
   the text version beside each so a screen reader still reaches it
   - From: The Documentation Site
 
-### Code Review Override - the named pair is checked and the format's own is not
-
-#### Resolve Issues
-
-- [ ] **Readable By Construction 1**: the save header stands over a picture
-  that reads back as a different maze
-  - **Issue**: `save_lines` runs `picture_unreadable` only under
-    `if not own:` (`py_maze/saves.py:344`), so a picture drawn with the
-    format's own `*` and space is written with the `# py_maze save` header
-    and never read back. The header is the claim that the format decides
-    the file's characters, and for a maze carrying a row of nothing but
-    open cells it is false: that row draws as a line of spaces, which
-    `parse_save` skips as blank (`py_maze/saves.py:819`), so the maze comes
-    back a row short with no error anywhere. Verified on 12-25-26 against
-    `f45d91b`: a JSON document whose grid is
-    `[[T,T,T,T,T],[F,F,F,F,F],[T,T,T,T,T]]` run through
-    `py_maze --load flat.json --save out.txt` writes a three-row picture
-    under the header, and `py_maze --load out.txt` draws two rows - both
-    runs exit `0`. This is the same defect the new check refuses a named
-    pair for, on the one path the check is not asked about. No generated
-    maze reaches it: 1800 grids across the three algorithms and braid
-    shares `0.0`, `0.5` and `1.0` all round trip, so the route in is a
-    loaded document or a library caller.
-  - **Goal**: decide which of the three the format wants and do that one -
-    run `picture_unreadable` on the default path too, paying one
-    `parse_save` per text save; or stop `parse_save` dropping a blank line
-    once a grid has started, so a whitespace row is a row; or keep the
-    behaviour and say in `docs/save-format.md` that a maze with an all-open
-    row has no picture form. The first contradicts
-    `test_the_format_s_own_pair_is_never_refused`, which pins the skip, and
-    the sentence "The format's own pair is never read back: a save file is
-    readable by construction" in the `1.0.0a30` entry, so whichever is
-    chosen the test and that claim move with it. Not fixed in review: every
-    route changes behaviour the turn deliberately chose, tested and
-    documented, which is a design call rather than a correction.
-  - From: Rendering Styles and Character Sets
-
-#### Found Issues
-
-- [ ] The scripting page shows output its own command cannot produce
-  - **Issue**: `docs/scripting.md`, under `## Writing a Maze for Something
-    Else to Read`, gives
-    `python -m py_maze --wall-char '#' --open-char '.' --save drawn.txt
-    --quiet` and shows `drawn.txt` as the seven-by-three picture
-    `#.#####` / `#.....#` / `#####.#`. With no `--width`, `--height` or
-    `--difficulty` the run generates the `normal` preset, nine by eleven
-    cells, which draws nineteen characters across and twenty-three down -
-    verified on 12-25-26. The picture shown is the one the *loading*
-    section above it uses as its input file, and it cannot be generated at
-    all: `--width 3 --height 1` would draw it and both options have a
-    minimum of `2`. A reader following the page gets a maze six times the
-    size under the same file name.
-  - **Goal**: either name a size and a seed the command really draws and
-    paste that picture, or write the block as an excerpt rather than as the
-    whole file. Give the written file a name of its own while you are
-    there - `drawn.txt` is the loading section's input two headings up, so
-    the page reads as though the write produced the file the read consumed.
-    Consider covering the block the way the suite already covers the other
-    documented commands.
-  - From: Code Review Override - the named pair is checked and the format's own is not
-- [ ] The legacy-writer test asserts a code page CPython spells differently
-  - **Issue**: `TestTheLegacyWriterReadsTheAnsiCodePage` asserts
-    `sys.stdout.encoding == 'cp%d' % GetACP()` (`test_py_maze.py`, in
-    `test_the_legacy_writer_names_the_ansi_code_page`). On a Windows machine
-    whose ANSI code page is `65001` - the "Beta: Use Unicode UTF-8
-    worldwide" setting, which is not the `windows-latest` default but is a
-    setting users turn on - CPython reports that locale encoding as
-    `utf-8` rather than `cp65001`, and the assertion fails on a machine
-    where the paragraph it is pinning is perfectly correct. The candidate
-    loop already skips `page == self.acp`, so `65001` as the ANSI page is
-    the one value the class does not account for.
-  - **Goal**: skip where `GetACP()` is `65001`, there being no `cp` name to
-    compare against, or accept `utf-8` as the answer for that one page.
-    **Not verified from this checkout** - the class skips off Windows and
-    the CPython spelling was read from the simulation rather than measured,
-    so check it on a Windows box or a `windows-latest` row before changing
-    anything. The CI shape, ANSI `1252` with the console moved to `437`,
-    was simulated on 12-25-26 and passes, and both fault modes the class
-    exists to catch fail as intended.
-  - From: Code Review Override - the named pair is checked and the format's own is not
-- [ ] The save refusal catches an error that is not about the two options
-  - **Issue**: `py_maze/cli.py:916` catches `ValueError` around
-    `write_save` and reports every one of them as
-    `--wall-char and --open-char: %s`. `write_save` raises `ValueError`
-    for `form not in FORMATS` as well (`py_maze/saves.py:518`), so that
-    message would name two options that had nothing to do with it.
-    `args.format` comes from `choices=list(FORMATS)`, so nothing reaches
-    it today and this is not a defect anyone can trigger - it is a catch
-    that will mislabel the next `ValueError` the writer learns to raise.
-  - **Goal**: narrow the catch to the refusal it is for, by checking the
-    format before the call or by giving the picture refusal an exception
-    of its own, and leave a comment saying which `ValueError` the handler
-    answers.
-  - From: Code Review Override - the named pair is checked and the format's own is not
-
 ## Fixes and Hardening
 
 Bug fixes and robustness improvements to the existing game. Completing an
@@ -510,7 +415,11 @@ included - and says in a JSON document which of them a run drew with.
 the one it reads, a pair this maze could not be read back from is refused,
 and what the legacy stdio writer's code page is is measured on the Windows
 runner rather than quoted in prose - the last three items of this section,
-finished on 12-24-26, so it stands empty until a new one is written.
+finished on 12-24-26, so it stands empty until a new one is written. Two of
+the three came back as defects and were resolved on 12-26-26: the refusal
+did not reach the format's own pair, which lost a row of nothing but open
+cells under the save header, and the Windows reading asserted one of the
+two code pages the writer names rather than the pair.
 New options with the current output unchanged, so completing an item here
 advances the version counter by one and the changelog entry says the change
 added an option.
@@ -4178,5 +4087,92 @@ None of these move the version.
   `sys.platform` is not `win32` and where no console is attached, leaving
   the other eleven matrix combinations untouched
   - From: Rendering Styles and Character Sets
+- [x] **Readable By Construction 1**: the save header stands over a picture
+  that reads back as a different maze
+  - **Issue**: `save_lines` runs `picture_unreadable` only under
+    `if not own:` (`py_maze/saves.py:344`), so a picture drawn with the
+    format's own `*` and space is written with the `# py_maze save` header
+    and never read back. The header is the claim that the format decides
+    the file's characters, and for a maze carrying a row of nothing but
+    open cells it is false: that row draws as a line of spaces, which
+    `parse_save` skips as blank (`py_maze/saves.py:819`), so the maze comes
+    back a row short with no error anywhere. Verified on 12-25-26 against
+    `f45d91b`: a JSON document whose grid is
+    `[[T,T,T,T,T],[F,F,F,F,F],[T,T,T,T,T]]` run through
+    `py_maze --load flat.json --save out.txt` writes a three-row picture
+    under the header, and `py_maze --load out.txt` draws two rows - both
+    runs exit `0`. This is the same defect the new check refuses a named
+    pair for, on the one path the check is not asked about. No generated
+    maze reaches it: 1800 grids across the three algorithms and braid
+    shares `0.0`, `0.5` and `1.0` all round trip, so the route in is a
+    loaded document or a library caller.
+  - **Goal**: decide which of the three the format wants and do that one -
+    run `picture_unreadable` on the default path too, paying one
+    `parse_save` per text save; or stop `parse_save` dropping a blank line
+    once a grid has started, so a whitespace row is a row; or keep the
+    behaviour and say in `docs/save-format.md` that a maze with an all-open
+    row has no picture form. The first contradicts
+    `test_the_format_s_own_pair_is_never_refused`, which pins the skip, and
+    the sentence "The format's own pair is never read back: a save file is
+    readable by construction" in the `1.0.0a30` entry, so whichever is
+    chosen the test and that claim move with it. Not fixed in review: every
+    route changes behaviour the turn deliberately chose, tested and
+    documented, which is a design call rather than a correction.
+  - From: Rendering Styles and Character Sets
+- [x] The scripting page shows output its own command cannot produce
+  - **Issue**: `docs/scripting.md`, under `## Writing a Maze for Something
+    Else to Read`, gives
+    `python -m py_maze --wall-char '#' --open-char '.' --save drawn.txt
+    --quiet` and shows `drawn.txt` as the seven-by-three picture
+    `#.#####` / `#.....#` / `#####.#`. With no `--width`, `--height` or
+    `--difficulty` the run generates the `normal` preset, nine by eleven
+    cells, which draws nineteen characters across and twenty-three down -
+    verified on 12-25-26. The picture shown is the one the *loading*
+    section above it uses as its input file, and it cannot be generated at
+    all: `--width 3 --height 1` would draw it and both options have a
+    minimum of `2`. A reader following the page gets a maze six times the
+    size under the same file name.
+  - **Goal**: either name a size and a seed the command really draws and
+    paste that picture, or write the block as an excerpt rather than as the
+    whole file. Give the written file a name of its own while you are
+    there - `drawn.txt` is the loading section's input two headings up, so
+    the page reads as though the write produced the file the read consumed.
+    Consider covering the block the way the suite already covers the other
+    documented commands.
+  - From: Code Review Override - the named pair is checked and the format's own is not
+- [x] The legacy-writer test asserts a code page CPython spells differently
+  - **Issue**: `TestTheLegacyWriterReadsTheAnsiCodePage` asserts
+    `sys.stdout.encoding == 'cp%d' % GetACP()` (`test_py_maze.py`, in
+    `test_the_legacy_writer_names_the_ansi_code_page`). On a Windows machine
+    whose ANSI code page is `65001` - the "Beta: Use Unicode UTF-8
+    worldwide" setting, which is not the `windows-latest` default but is a
+    setting users turn on - CPython reports that locale encoding as
+    `utf-8` rather than `cp65001`, and the assertion fails on a machine
+    where the paragraph it is pinning is perfectly correct. The candidate
+    loop already skips `page == self.acp`, so `65001` as the ANSI page is
+    the one value the class does not account for.
+  - **Goal**: skip where `GetACP()` is `65001`, there being no `cp` name to
+    compare against, or accept `utf-8` as the answer for that one page.
+    **Not verified from this checkout** - the class skips off Windows and
+    the CPython spelling was read from the simulation rather than measured,
+    so check it on a Windows box or a `windows-latest` row before changing
+    anything. The CI shape, ANSI `1252` with the console moved to `437`,
+    was simulated on 12-25-26 and passes, and both fault modes the class
+    exists to catch fail as intended.
+  - From: Code Review Override - the named pair is checked and the format's own is not
+- [x] The save refusal catches an error that is not about the two options
+  - **Issue**: `py_maze/cli.py:916` catches `ValueError` around
+    `write_save` and reports every one of them as
+    `--wall-char and --open-char: %s`. `write_save` raises `ValueError`
+    for `form not in FORMATS` as well (`py_maze/saves.py:518`), so that
+    message would name two options that had nothing to do with it.
+    `args.format` comes from `choices=list(FORMATS)`, so nothing reaches
+    it today and this is not a defect anyone can trigger - it is a catch
+    that will mislabel the next `ValueError` the writer learns to raise.
+  - **Goal**: narrow the catch to the refusal it is for, by checking the
+    format before the call or by giving the picture refusal an exception
+    of its own, and leave a comment saying which `ValueError` the handler
+    answers.
+  - From: Code Review Override - the named pair is checked and the format's own is not
 
 </details>

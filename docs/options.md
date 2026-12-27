@@ -321,11 +321,20 @@ page, and there are two such destinations. One is output redirected to a
 file or a pipe under such a locale, where the stream takes the locale's own
 code page: `cp437` and `cp850` carry both of these walls while `cp1252`
 carries neither. The other is a run with `PYTHONLEGACYWINDOWSSTDIO=1`,
-which puts the legacy writer back in front of the console - and there the
-writer names the process's ANSI code page rather than the console's output
-code page, so `chcp` decides no more than it does on a console: at
-`chcp 437` with the variable set, `sys.stdout.encoding` reads `cp1252` and
-both of these walls fall back, though `cp437` carries them. The whole style
+which puts the legacy writer back in front of the console - and there
+`sys.stdout.encoding` names a legacy code page rather than `utf-8`, so the
+fallback can fire at all. *Which* legacy code page is the interpreter's
+answer and not py_maze's. An interpreter without the fix for
+[CPython gh-86427](https://github.com/python/cpython/issues/86427) names
+the process's ANSI code page, so `chcp` decides no more there than it does
+on a console: at `chcp 437` with the variable set `sys.stdout.encoding`
+reads `cp1252` and both of these walls fall back, though `cp437` carries
+them. An interpreter carrying that fix names the console's output code page
+instead, so the same run reads `cp437` and both walls draw. Measured on
+`windows-latest` on 12-24-26: `cp1252` on Python 3.10, 3.11 and 3.12, and
+`cp437` on 3.13. So a run under the variable has to be asked rather than
+assumed, and what it is asked is the stream's encoding - never the
+console's code page, which neither destination reads. The whole style
 falls back rather than the one character that failed, so a picture is never
 half in one style and half in another.
 
@@ -382,6 +391,19 @@ in. Two pairs are refused that way:
 The second one is refused for the maze rather than for the pair: a maze
 with no such row round trips through the very pair that is refused here, so
 the reading is what decides and not a rule about characters.
+
+**One row is refused whatever the pair, the format's own included.** A row
+that draws as nothing but whitespace is a line the reader skips, so the
+picture would come back a row short - and with the format's own space for
+an open cell, that is a row of nothing but open cells. py_maze refuses it
+the same way, with status `2` and no file on disk, and says `--save` rather
+than naming two options a run drawing in the default pair never passed.
+Such a maze has no picture form at all; `--format json` carries it, a grid
+entry being a row whether or not a picture could draw it. No maze py_maze
+carves has such a row - the left and right columns are wall - so the route
+in is a document loaded with `--load` or a grid built by a caller of the
+library. That one is read off the drawn lines rather than out of a reading,
+so a save still pays for no reading it did not already pay for.
 
 ## Game Modes
 

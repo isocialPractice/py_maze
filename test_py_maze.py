@@ -11607,13 +11607,17 @@ class TestAPairTheReaderWouldTurnDown(MainRunner, unittest.TestCase):
 
     def test_a_row_the_reader_would_read_as_blank_is_refused(self):
         # a row drawn entirely in a whitespace wall is a blank line,
-        # which the reader skips, so the maze comes back a row short
+        # which the reader skips, so the maze comes back a row short.
+        # The refusal is blank_drawn_row's rather than the reading's -
+        # the row that draws as whitespace is the one thing both pairs
+        # lose, so it is answered before a named pair is read back
         walled = grid_from_strings(['*****', '*   *', '*****'])
 
         with self.assertRaises(ValueError) as caught:
             py_maze.save_lines(walled, wall=' ', open_cell='.')
 
-        self.assertIn('different maze', str(caught.exception))
+        self.assertIn('row 1', str(caught.exception))
+        self.assertIn('a row short', str(caught.exception))
 
     def test_the_same_pair_is_written_for_a_maze_it_reads_back(self):
         # the refusal is about this maze and this pair together, not
@@ -11657,14 +11661,142 @@ class TestAPairTheReaderWouldTurnDown(MainRunner, unittest.TestCase):
 
         self.assertFalse(os.path.exists(path))
 
-    def test_the_format_s_own_pair_is_never_refused(self):
+    def test_the_format_s_own_pair_is_never_read_back(self):
         # a save file is read with the characters the format fixes, so
         # the pair that writes one is readable by construction and the
-        # reading is never asked for
+        # reading is never asked for. It was named for the refusal
+        # until the one shape that pair does lose turned up - a row
+        # drawing as nothing but whitespace, refused off the drawn
+        # lines and without a reading, by the test above
         with mock.patch.object(py_maze.saves, 'parse_save') as reader:
             py_maze.save_lines(self.maze(), collectibles=[(1, 1)], seed=7)
 
         self.assertEqual(reader.call_count, 0)
+
+    # the format's own pair is refused for one thing and one thing
+    # only, and it is the thing no reading would have to be paid for:
+    # a row that draws as nothing but whitespace. The header is the
+    # claim that the format decides the file's characters, and a file
+    # written under it that comes back a row short makes that claim
+    # false on the one path the reading is not asked about
+
+    FLAT = ['*****', '     ', '*****']
+
+    def test_a_row_of_all_open_cells_has_no_picture_form(self):
+        # the row draws as five spaces, which the reader skips as a
+        # blank line, so the picture would come back two rows
+        with self.assertRaises(ValueError) as caught:
+            py_maze.save_lines(grid_from_strings(self.FLAT))
+
+        self.assertIn('row 2', str(caught.exception))
+        self.assertIn('a row short', str(caught.exception))
+
+    def test_the_format_s_own_pair_is_refused_without_a_reading(self):
+        # what "readable by construction" costs, which is nothing: the
+        # one shape that breaks is read off the drawn lines rather than
+        # out of parse_save, so a save still pays for no reading
+        with mock.patch.object(py_maze.saves, 'parse_save') as reader:
+            with self.assertRaises(ValueError):
+                py_maze.save_lines(grid_from_strings(self.FLAT))
+
+        self.assertEqual(reader.call_count, 0)
+
+    def test_the_header_never_stands_over_a_file_a_row_short(self):
+        # the defect itself, end to end: a document carrying such a
+        # maze used to be written out as a picture under the header
+        # and read back two rows, both runs exiting 0
+        document = os.path.join(self.directory.name, 'flat.json')
+        with open(document, 'w', encoding='utf-8') as handle:
+            handle.write(py_maze.save_json(grid_from_strings(self.FLAT)))
+
+        picture = os.path.join(self.directory.name, 'flat.txt')
+        code, message, _ = self.run_main_failing(
+            ['--load', document, '-q', '-o', picture])
+
+        self.assertEqual(code, py_maze.EXIT_USAGE)
+        self.assertIn('a row short', message)
+        self.assertFalse(os.path.exists(picture))
+
+    def test_the_refusal_names_no_option_the_run_never_passed(self):
+        # a run drawing in the format's own pair named neither
+        # character option, so the message that sends a reader to
+        # --wall-char and --open-char would send them nowhere
+        document = os.path.join(self.directory.name, 'flat.json')
+        with open(document, 'w', encoding='utf-8') as handle:
+            handle.write(py_maze.save_json(grid_from_strings(self.FLAT)))
+
+        _, message, _ = self.run_main_failing(
+            ['--load', document, '-q', '-o',
+             os.path.join(self.directory.name, 'flat.txt')])
+        said = message.strip().splitlines()[-1]
+
+        self.assertIn('--save:', said)
+        self.assertNotIn('--wall-char', said)
+
+    def test_the_document_form_still_carries_such_a_maze(self):
+        # the refusal is the picture's, not the format's: the row the
+        # picture cannot carry is a grid entry like any other, which is
+        # what the message sends a reader to
+        flat = grid_from_strings(self.FLAT)
+        document = os.path.join(self.directory.name, 'flat.json')
+
+        py_maze.write_save(document, flat, form=py_maze.JSON_FORMAT)
+
+        self.assertEqual(py_maze.read_save(document).grid, flat)
+
+    # the refusal above is the one ValueError the run reports as an
+    # option error, and write_save raises others: a format no form
+    # answers to, and whatever json.dumps raises over a document. The
+    # three below are what keeps the message from naming two options a
+    # reader would then go and look up for nothing
+
+    def test_a_document_s_value_error_is_not_reported_as_an_option_error(self):
+        # a document is drawn with neither of the two options, so a
+        # ValueError from a JSON save goes up as it is - the way a
+        # TypeError out of the same call already does
+        path = os.path.join(self.directory.name, 'document.json')
+        with mock.patch.object(py_maze.cli, 'write_save',
+                               side_effect=ValueError('circular reference')):
+            with self.assertRaises(ValueError) as caught:
+                self.run_main(['-w', '2', '-H', '2', '--seed', '7', '-q',
+                               '--format', 'json', '-o', path])
+
+        self.assertIn('circular reference', str(caught.exception))
+
+    def test_a_picture_s_value_error_is_still_the_option_error(self):
+        # the other side of the same handler: the text form is the one
+        # the two options draw, so its refusal is still reported as the
+        # option error it is rather than being let through
+        path = os.path.join(self.directory.name, 'picture.txt')
+        with mock.patch.object(py_maze.cli, 'write_save',
+                               side_effect=ValueError('a different maze')):
+            code, message, _ = self.run_main_failing(
+                ['-w', '2', '-H', '2', '--seed', '7', '-q',
+                 '--wall-char', '#', '--open-char', '.', '-o', path])
+
+        self.assertEqual(code, py_maze.EXIT_USAGE)
+        self.assertIn('--wall-char and --open-char', message)
+        self.assertIn('a different maze', message)
+
+    def test_a_format_no_form_answers_to_is_named_as_the_format(self):
+        # argparse's choices make this unreachable from the command
+        # line, and the run says so where the handler can see it: the
+        # unknown-format ValueError write_save raises would otherwise
+        # be reported under two options that had nothing to do with it
+        path = os.path.join(self.directory.name, 'maze.txt')
+        with mock.patch.object(py_maze.cli, 'FORMATS',
+                               (py_maze.JSON_FORMAT,)):
+            code, message, _ = self.run_main_failing(
+                ['-w', '2', '-H', '2', '--seed', '7', '-q', '-o', path])
+
+        self.assertEqual(code, py_maze.EXIT_USAGE)
+        # the usage argparse prints above its message names every
+        # option there is, so the message itself is what is read
+        said = message.strip().splitlines()[-1]
+
+        self.assertIn('--format: no such format: text', said)
+        self.assertNotIn('--wall-char', said)
+        self.assertFalse(os.path.exists(path))
 
 
 class TestMainInterrupt(unittest.TestCase):
@@ -12759,6 +12891,31 @@ class TestScriptingSection(MainRunner, unittest.TestCase):
                                    '--open-char', '.', '--quiet'])
 
         self.assertEqual(self.maze_of(output), example.group(2).rstrip('\n'))
+
+    def test_the_documented_write_command_writes_the_picture_it_shows(self):
+        # the page's own command, run as written but for the path it
+        # saves to, so a size or a seed edited on the page without the
+        # picture under it fails here rather than in front of a reader
+        command = self.fenced(
+            r'```bash\n(python -m py_maze [^\n]*--save handoff\.txt[^\n]*)\n')
+        shown = self.fenced(r'\*\*`handoff\.txt`:\*\*\n\n```\n(.*?)^```$')
+
+        written = os.path.join(self.directory.name, 'handoff.txt')
+        argv = [part.strip("'") for part in command.split()[3:]]
+        argv[argv.index('--save') + 1] = written
+
+        self.run_main(argv)
+
+        self.assertEqual(read_project_file(written), shown)
+
+    def test_the_written_picture_is_not_shown_under_the_loaded_one_s_name(self):
+        # the two sections sat under one file name, so the page read as
+        # though the write had produced the file the read consumed
+        page = self.section()
+
+        self.assertEqual(page.count('**`drawn.txt`:**'), 1)
+        self.assertEqual(page.count('**`handoff.txt`:**'), 1)
+        self.assertNotIn('--save drawn.txt', page)
 
     def test_the_pipeline_it_shows_runs_end_to_end(self):
         command = self.fenced(r'```bash\n(python -m py_maze [^\n]*\|[^\n]*)\n')
@@ -16540,17 +16697,28 @@ class TestADoorOnTheFirstColumn(unittest.TestCase):
             py_maze.parse_save(
                 '%s\n*%s***\n' % (py_maze.SAVE_HEADER, py_maze.DOOR_MARKER))
 
-    def test_the_saved_picture_carries_no_door_for_a_reader_to_meet(self):
+    def test_the_drawn_picture_carries_no_door_for_a_reader_to_meet(self):
         # the reason that holds: save_lines never lays the quest over
         # the grid, so the marker reaches no file whatever column the
-        # door is on. The picture itself does not round trip - its row
-        # of all spaces is skipped as a blank line, which save-format.md
-        # says - and what is asserted here is the drawing, not the trip
-        lines = py_maze.save_lines(self.grid, seed=2024)
-        drawn = lines[len(lines) - len(self.PICTURE):]
+        # door is on. It is read off maze_lines, which is the one call
+        # save_lines draws its rows with and the one it hands nothing
+        # but the collectibles - this maze has no picture form of its
+        # own, per the test below
+        drawn = py_maze.maze_lines(self.grid)
 
         self.assertEqual(drawn, list(self.PICTURE))
         self.assertNotIn(py_maze.DOOR_MARKER, '\n'.join(drawn))
+
+    def test_this_maze_has_no_picture_form_to_carry_a_door_into(self):
+        # the row of all spaces is one the reader skips as blank, so
+        # the picture would come back a row short. save_lines refuses
+        # it rather than writing it, which is the whole of the trip
+        # this maze gets: no file is written, so no door reaches one
+        with self.assertRaises(ValueError) as caught:
+            py_maze.save_lines(self.grid, seed=2024)
+
+        self.assertIn('row 4', str(caught.exception))
+        self.assertIn('a row short', str(caught.exception))
 
     def test_the_marker_is_none_of_the_characters_a_file_is_drawn_with(self):
         self.assertNotIn(py_maze.DOOR_MARKER, py_maze.SAVE_CHARS)
@@ -18157,32 +18325,37 @@ class TestStyleOption(MainRunner, unittest.TestCase):
         self.assertIs(game.style, py_maze.BOX_DRAWING_STYLE)
 
 
-class TestTheLegacyWriterReadsTheAnsiCodePage(unittest.TestCase):
+class TestTheLegacyWriterReadsALegacyCodePage(unittest.TestCase):
     # the one claim the Drawing Styles paragraph makes that the suite
     # pinned only by its wording. `PYTHONLEGACYWINDOWSSTDIO=1` puts the
     # legacy stdio writer back in front of the console, and the
-    # paragraph says that writer names the process's ANSI code page
-    # rather than the console's output code page - so `chcp` decides no
-    # more there than it does on a console. The sentence has been
-    # corrected twice for naming the wrong half of that fallback, and
+    # paragraph says what `sys.stdout.encoding` reads there - a legacy
+    # code page rather than the utf-8 the same console answers without
+    # the variable, which is what lets the fallback fire at all. The
+    # sentence has been corrected three times now, and
     # `test_the_section_says_which_code_page_the_legacy_writer_reads`
     # checks that the paragraph *says* the pair rather than that the
-    # pair is true, which a third misreading would pass exactly as the
-    # first two did.
+    # pair is true, which a fourth misreading would pass exactly as the
+    # first three did.
     #
     # This asserts the behaviour. The console's output code page is put
     # somewhere GetACP() is not, a child is run over that console with
     # the variable set, and its `sys.stdout.encoding` is read: it names
-    # cp<GetACP()> where the paragraph is right and cp<the console's>
-    # where it is wrong. A second child over the same console without
+    # one of those two code pages, and which one is the interpreter's
+    # answer rather than this project's. An interpreter without the fix
+    # for CPython gh-86427 names cp<GetACP()>; one carrying it names
+    # cp<the console's>. A second child over the same console without
     # the variable is the control that keeps a reading which refused
     # everything from passing: CPython writes to a console through
     # WriteConsoleW, so that one names utf-8 whatever `chcp` is.
     #
     # Measured 11-24-26 on conhost at `chcp` 437, 1252 and 65001:
     # cp1252 on all three with the variable and utf-8 on all three
-    # without it, so the pair holds on every code page the two differ
-    # on. Everything here is Windows and a console: the other eleven
+    # without it. Measured again on `windows-latest` on 12-24-26, run
+    # 51632803405, where the console sits at 437 and GetACP() is 1252:
+    # cp1252 on Python 3.10, 3.11 and 3.12 and cp437 on 3.13, which is
+    # the reading that took this class off asserting the ANSI page
+    # alone. Everything here is Windows and a console: the other eleven
     # combinations of the matrix skip, and so does a Windows run with
     # no console attached, there being no console code page to move
     #
@@ -18192,6 +18365,10 @@ class TestTheLegacyWriterReadsTheAnsiCodePage(unittest.TestCase):
     # writer only ever stands in front of a console
 
     CANDIDATE_CODE_PAGES = (437, 850, 65001, 1252)
+
+    # the one candidate CPython does not spell `cp<page>`: there is no
+    # cp65001 codec, so an interpreter on that page reports `utf-8`
+    UTF_8_CODE_PAGE = 65001
 
     # what the child prints where it will not disturb the console it is
     # writing over
@@ -18273,13 +18450,38 @@ class TestTheLegacyWriterReadsTheAnsiCodePage(unittest.TestCase):
         with open(answer, encoding='ascii') as handle:
             return handle.read().strip().lower()
 
-    def test_the_legacy_writer_names_the_ansi_code_page(self):
+    def encoding_name(self, page):
+        # the name CPython reports for a code page
+        #
+        # Args:
+        #     page: The code page, as the console API numbers it
+        #
+        # Returns:
+        #     str: What `sys.stdout.encoding` reads on that page
+
+        if page == self.UTF_8_CODE_PAGE:
+            return 'utf-8'
+        return 'cp%d' % page
+
+    def test_the_legacy_writer_names_a_legacy_code_page(self):
+        # the pair the paragraph is about, and nothing beyond it: the
+        # writer names the process's ANSI code page or the console's
+        # output one, and never the utf-8 the control reads, so the
+        # fallback has a legacy code page to be asked about either way.
+        # Which of the two is the interpreter's answer - see the class
+        # comment for the two matrices this was read off
+        if self.acp == self.UTF_8_CODE_PAGE:
+            self.skipTest('this ANSI code page is spelled utf-8, which is '
+                          'what the control reads, so a reading that '
+                          'refused everything would pass here')
+
         page = self.console_code_page_away_from_the_ansi_one()
 
         said = self.encoding_of_a_child_over_the_console(legacy=True)
 
-        self.assertEqual(said, 'cp%d' % self.acp)
-        self.assertNotEqual(said, 'cp%d' % page)
+        self.assertIn(said, (self.encoding_name(self.acp),
+                             self.encoding_name(page)))
+        self.assertNotEqual(said, 'utf-8')
 
     def test_the_same_console_without_the_variable_names_utf_8(self):
         # the control. Without it a reading that answered 'cp1252' to
@@ -18398,14 +18600,22 @@ class TestDrawingStylesDocumented(unittest.TestCase):
         #
         # This reads the wording and nothing else. What the pair says
         # is true of the writer is pinned by
-        # TestTheLegacyWriterReadsTheAnsiCodePage, which runs a child
+        # TestTheLegacyWriterReadsALegacyCodePage, which runs a child
         # over a console put somewhere GetACP() is not and reads the
-        # encoding back - so a third misreading of this sentence fails
-        # there as well as reading wrongly here
+        # encoding back - so a fourth misreading of this sentence fails
+        # there as well as reading wrongly here.
+        #
+        # The third correction added the other half: `windows-latest`
+        # measured cp437 on Python 3.13 where the paragraph promised
+        # cp1252, so the paragraph names both code pages now and says
+        # which interpreter answers which. A sentence that names the
+        # ANSI page alone is the old claim back again
         said = self.section()
 
         self.assertIn('PYTHONLEGACYWINDOWSSTDIO', said)
         self.assertIn('ANSI code page', said)
+        self.assertIn("console's output code page", said)
+        self.assertIn('gh-86427', said)
 
     def test_the_readme_sends_a_reader_to_the_option(self):
         self.assertIn('`--style`', read_project_file(README_PATH))

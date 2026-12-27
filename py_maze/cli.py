@@ -904,6 +904,18 @@ def main():
     # the JSON form records the solution, so the file is written once
     # there is one to record rather than before the maze is solved
     if args.save:
+        # the handler below names two options, so it is asked about the
+        # one ValueError those two options can cause and no other.
+        # write_save raises ValueError for a format no form answers to
+        # as well, and json.dumps raises one for a circular reference,
+        # and a message naming --wall-char and --open-char over either
+        # would send a reader after options that had nothing to do with
+        # it. The choices argparse holds --format to make the first
+        # unreachable; this says so where the handler can see it rather
+        # than four hundred lines away in the parser
+        if args.format not in FORMATS:
+            parser.error("--format: no such format: %s" % args.format)
+
         try:
             write_save(args.save, maze_grid, collectibles, seed, solution,
                        args.format, stats=measured, quest=content,
@@ -912,13 +924,30 @@ def main():
         except OSError as error:
             fail(error, EXIT_FILE_ERROR)
         except ValueError as error:
+            # a document has no characters to draw with, so nothing a
+            # JSON save raises is about the two options: it goes up as
+            # it is, the way a TypeError out of the same call already
+            # does, rather than being reported as an option error
+            if args.format == JSON_FORMAT:
+                raise
+
             # the picture was drawn with what the two character options
             # asked for, so a picture --load could not read back is an
             # option this run will not take rather than a file that
             # would not write. It is reported before anything is drawn,
             # which is the whole point of refusing it: the alternative
             # is a file on disk that --load turns down
-            parser.error("--wall-char and --open-char: %s" % error)
+            if (args.wall_char, args.open_char) != (WALL_MARKER,
+                                                    OPEN_MARKER):
+                parser.error("--wall-char and --open-char: %s" % error)
+
+            # a run drawing in the format's own pair named neither
+            # option, and the one refusal it can meet is about the maze
+            # rather than about the characters: a row that draws as
+            # nothing but whitespace has no picture form at all. Naming
+            # the two options over that sends a reader after options
+            # they did not pass and could not usefully change
+            parser.error("--save: %s" % error)
 
     # a save file written to standard output is the whole of it, so the
     # maze is not drawn over the top of the file it was just written to

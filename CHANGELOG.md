@@ -30,9 +30,83 @@ written beside a working copy the roll has run in rather than into the
 repository: in a clone the entries they count are in this file's history
 rather than in a document on disk.
 
-> 41 earlier entries in `CHANGELOG-2026.md`, newest first.
+> 42 earlier entries in `CHANGELOG-2026.md`, newest first.
 
 > 1 earlier entry in `CHANGELOG-2025.md`, newest first.
+
+## [1.0.0a31] - 2026-12-26
+
+The `# py_maze save` header is the claim that the format decides a file's
+characters, and `1.0.0a30` made that claim good for every pair a run can
+name while leaving it false for the one pair a run cannot. A maze with a row
+of nothing but open cells draws that row as a line of spaces, which the
+reader skips as blank, so the picture went out under the header and came
+back a row short - both runs exiting `0`, and nothing at either end saying a
+row had gone. The row is refused now, whichever pair drew it, and it is
+refused off the drawn lines rather than out of a reading: the format's own
+pair is still never read back, and a save still pays for no reading it was
+not already paying for. No maze py_maze carves has such a row, its left and
+right columns being wall, so the mazes this reaches are the ones a loaded
+document or a caller of the library built - and `--format json` carries
+them, a row being a grid entry there whether or not a picture could draw it.
+
+The paragraph saying which code page the legacy stdio writer reads has now
+been corrected three times, and this is the first correction a machine
+found rather than a reader. `windows-latest` read `cp437` on Python 3.13
+where the paragraph promised `cp1252`, at `f45d91b`, on the same console
+and the same ANSI code page that gave `cp1252` on 3.10, 3.11 and 3.12. The
+fix for [CPython gh-86427](https://github.com/python/cpython/issues/86427)
+has the writer name the console's output code page rather than the process's
+ANSI one, so which of the two a run reads belongs to the interpreter and not
+to this project. The paragraph names both, and the behaviour test that was
+asserting one of them asserts the pair.
+
+### Changed
+
+- **A save refused for the maze no longer names two options the run never
+  passed.** The command line reported every `ValueError` out of `write_save`
+  as `--wall-char and --open-char`, and the refusal above reaches a run
+  drawing in the format's own pair, which names neither. A run that named a
+  pair still reads it against the two options; one that named neither reads
+  it against `--save`, which is the option it did pass
+- **The options page, the save-format page and the scripting page say the
+  row is refused.** The save-format page said a line of nothing but open
+  cells "cannot be written" while py_maze wrote one, which is the sentence
+  that was nearly right; it now says what happens instead, and the other two
+  carry the row beside the pairs that are refused for the characters
+
+### Fixed
+
+- **The save header no longer stands over a picture that reads back as a
+  different maze.** `blank_drawn_row` reads the lines `maze_lines` has just
+  drawn for one the reader would skip as blank - the same `str.strip()` on
+  the same strings, with no reading paid for - and `save_lines` raises
+  `ValueError` naming the row before a header or a seed line is put above
+  it. The command line exits `EXIT_USAGE` with nothing on disk. Verified
+  against `f45d91b`, where a document whose grid is
+  `[[T,T,T,T,T],[F,F,F,F,F],[T,T,T,T,T]]` saved as a picture and loaded
+  back drew two rows and exited `0` twice
+- **The scripting page shows a picture its own command draws.** The command
+  under `Writing a Maze for Something Else to Read` named no size and no
+  seed, so it drew the `normal` preset - nineteen characters across and
+  twenty-three down - under a seven-by-three picture that no size the
+  options take can produce. It names `-w 3 -H 2 --seed 2024` and shows what
+  that draws, writes to a file of its own rather than to the loading
+  section's input two headings up, and is run by the suite, which compares
+  the file it writes with the block the page shows
+- **The legacy-writer reading asserts the pair the paragraph is about.** It
+  asserted `cp<GetACP()>` alone, which fails on an interpreter carrying the
+  gh-86427 fix - the `Python 3.13 on windows-latest` job at `f45d91b`,
+  whose failure is what raised this - and would also have failed where
+  `GetACP()` is `65001`, a page CPython spells `utf-8` and not `cp65001`.
+  It reads the answer against both code pages now and skips that one ANSI
+  page, whose spelling is the control's answer and so tells nothing apart
+- **The save handler answers for the one `ValueError` it names.** It caught
+  every `ValueError` `write_save` raises, which includes a format no form
+  answers to and whatever `json.dumps` raises over a document, and reported
+  all of them against the two character options. The format is settled
+  before the call and a document's error goes up as it is, the way a
+  `TypeError` out of the same call already did
 
 ## [1.0.0a30] - 2026-12-24
 
@@ -1701,81 +1775,3 @@ the ones the assertion did not reach.
 - `docs/playing.md` records that a break falling inside a run of spaces
   takes the rest of the run with it, beside what it already says about the
   break being moved onto a space at all
-
-## [1.0.0a9] - 2026-10-25
-
-The lines of a frame addressed by the rows they sit on rather than by their
-place in the list, and the tally padded at its break as the controls line
-already was.
-
-The fourth fault in the play screen's foot, and the first of them that is
-not a figure nobody checked. `frame_height` has measured a frame in screen
-rows since `1.0.0a6`, and `fit_frame`, the wipe and both cursor parks were
-converted to ask it. The one place still counting lines was the per line
-addressing inside `frame_diff` itself, which is the place a wrap actually
-costs a row.
-
-**The line after a wrapped one was written on the wrap's row.**
-`frame_diff` addressed every line by `ANSI_ROW % row` for
-`row, line in enumerate(current, start=1)`, so from the first wrapped line
-onward the list and the screen had drifted apart by one.
-`MazeGame.frame` ends `['end', self.status(), '', controls]`, which puts
-the blank spacer directly after the tally - and a blank line is not exempt
-from the clear-line escape, `line_fills_row` returning False for an empty
-line by design, so `[K` was written at column 0 of the row the tally
-had been carried onto and erased it whole.
-
-Read off a real conhost at seed 2024, `--mode quest --collectibles 9` on a
-39 by 24 console: the 47 character tally went out whole and the row holding
-`tems 0/3` came back as 39 spaces. The same run at 29, 24 and 20 columns
-lost `ed 0/9   items 0/3`, `llected 0/9   items 0/3` and
-`  collected 0/9   items 0/3`; `--mode plain` and `--mode chase` with
-`--collectibles 9` lost `ed 0/9` at 29 columns and `  collected 0/9` at
-20. At 29 columns the tally read `collect` with no number on it at all, and
-at 20 the player was given neither count.
-
-**The suite's own screen model reproduced it exactly**, which is the half
-worth recording twice over: `TerminalScreen` has modelled width and the
-pending wrap since `1.0.0a8`, so replaying `frame_diff`'s output through it
-at 39 columns returned the row empty where `tems 0/3` belonged. The 1183
-tests passed because nothing asked it the question.
-
-**The tally was broken inside a word.** `MazeGame.render` padded the last
-line of the frame so the console's break would land on a space, on the
-premise that it was "the only one long enough to be carried onto the row
-below". The reserve added in `1.0.0a8` disproved that premise in the same
-version it was written: the tally reaches 47 characters and wraps every
-console under 48 columns, which is why a row is reserved for it. Both lines
-of the foot are padded now, and `wrap_on_spaces` hands a line back unpadded
-where the padding would cost a row, so the rows either line occupies are
-unchanged and the maze is fitted exactly as it was.
-
-### Fixed
-
-- **A line carried onto the row below lost that row to the line after it**,
-  in every mode, on every console narrow enough to wrap the tally.
-  `frame_diff` addresses a line by the screen row it belongs on now - the
-  first row plus the rows every line above it occupies, which is what
-  `frame_height` already counts - so the rows of a wrapped line are held by
-  the console rather than written over. A line left alone by the difference
-  path counts the rows it is occupying toward where the next written line
-  goes, exactly as a written one does, and a frame with no terminal to
-  measure is still addressed by its line count
-- The wipe that clears the rows a shorter frame gave up is measured in the
-  rows its dropped lines were occupying and starts on the row below the
-  frame's own last one, which is the row the addressing above it counts to.
-  Both ends of it agreed about where the frame ended while every line fit
-  on a row; a frame that wrapped moved only one of them
-- **The tally was broken inside a word on every console that wrapped it**,
-  reading `collect` with its number on the row below at 29 columns.
-  `MazeGame.render` pads both lines of the foot a console can be narrower
-  than, which are the two `fit_to_terminal` reserves a wrapped row for, and
-  the comment resting the padding on the last line of the frame went with
-  it
-
-### Changed
-
-- `docs/playing.md` describes the break both lines of the foot are padded
-  at rather than the one, says what a line whose words need more rows than
-  the console's own break keeps instead, and records that a line carried
-  onto the row below keeps that row

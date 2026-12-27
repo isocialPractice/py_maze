@@ -239,18 +239,52 @@ def reading_order(cells):
     return sorted(cells, key=lambda cell: (cell[1], cell[0]))
 
 
+def blank_drawn_row(lines):
+    # the first line of a drawn picture the reader would skip as blank,
+    # counting from 1, or None where it would read every one of them
+    #
+    # The reader skips a line with no non-whitespace character in it, so
+    # a row that draws as nothing but whitespace is a row the file
+    # silently loses: what comes back is the maze a row short, and
+    # nothing in either run says so. Which rows those are is a property
+    # of the picture rather than of the pair that drew it - a whitespace
+    # wall loses a row of nothing but wall, the format's own space loses
+    # a row of nothing but open cells - so it is asked of every picture
+    # before one is written, on the format's own pair as much as on a
+    # named one.
+    #
+    # It is asked of the drawn lines rather than of the grid because
+    # that is the question the reader answers: the same str.strip() on
+    # the same strings, with no reading paid for. The format's own pair
+    # is still never read back.
+    #
+    # Args:
+    #     lines: The picture, as maze_lines has just drawn it
+    #
+    # Returns:
+    #     int: The number of the first such row, or None
+
+    for number, line in enumerate(lines, start=1):
+        if not line.strip():
+            return number
+
+    return None
+
+
 def picture_unreadable(lines, grid, collectibles, wall, open_cell):
     # say why a picture drawn with these two characters would not read
     # back as this maze, or None where it reads back as exactly that
     #
     # parse_save is the only authority on the question, and a pair of
     # characters is not enough to answer it on its own: what breaks a
-    # reading is a row the maze happens to have. A row drawn entirely in
-    # a whitespace wall is a blank line, which the reader skips, so the
-    # same pair that loses a row of one maze round trips another whose
-    # rows all carry an opening. So the picture is read before it is
-    # written, with the characters --load would have to be given to read
-    # it, and what comes back is compared with what went in.
+    # reading is a row the maze happens to have. The row that reads as
+    # blank is settled before this is reached, by blank_drawn_row, which
+    # every picture is asked; what is left here is what a reading finds
+    # that a line of the picture does not show - a wall drawn with the
+    # pickup marker, a row read as a comment. So the picture is read
+    # before it is written, with the characters --load would have to be
+    # given to read it, and what comes back is compared with what went
+    # in.
     #
     # Args:
     #     lines: The picture, as save_lines has just built it
@@ -318,9 +352,11 @@ def save_lines(grid, collectibles=(), seed=None, wall=WALL_MARKER,
         list: One string per line of the file
 
     Raises:
-        ValueError: If the two characters are the same, or if the
-            picture they draw is not one :func:`parse_save` reads back
-            as this maze
+        ValueError: If the two characters are the same, if a row of the
+            maze draws as nothing but whitespace - which the reader
+            skips as a blank line, whichever pair drew it - or if the
+            picture a named pair draws is not one :func:`parse_save`
+            reads back as this maze
     """
 
     if wall == open_cell:
@@ -335,6 +371,22 @@ def save_lines(grid, collectibles=(), seed=None, wall=WALL_MARKER,
     # nothing else a style draws reaches a file at all
     drawn = ASCII_STYLE._replace(wall=wall, open_cell=open_cell)
 
+    rows = maze_lines(grid, collectible_overlay(collectibles, drawn), drawn)
+
+    # the one way the format's own pair loses a maze, and the one thing
+    # about a picture the header cannot promise: a row that draws as
+    # nothing but whitespace is a line the reader skips. Refusing it is
+    # what makes the header's claim true rather than nearly true - the
+    # alternative is a file written under it that comes back a row
+    # short, exits 0 at both ends and says nothing
+    blank = blank_drawn_row(rows)
+    if blank is not None:
+        raise ValueError(
+            "row %d of this maze draws as nothing but whitespace, which "
+            "the reader skips as a blank line, so the picture would come "
+            "back a row short. Only the JSON document carries a maze with "
+            "such a row" % blank)
+
     lines = []
     if own:
         lines.append(SAVE_HEADER)
@@ -342,8 +394,7 @@ def save_lines(grid, collectibles=(), seed=None, wall=WALL_MARKER,
     # beginning with '#' is a comment or a row of the maze
     if seed is not None and '#' not in (wall, open_cell):
         lines.append("# seed: %s" % seed)
-    lines.extend(maze_lines(grid, collectible_overlay(collectibles, drawn),
-                            drawn))
+    lines.extend(rows)
 
     if not own:
         # a picture drawn with the format's own characters is a save
@@ -510,9 +561,11 @@ def write_save(path, grid, collectibles=(), seed=None, solution=None,
 
     Raises:
         OSError: If the file cannot be written
-        ValueError: If no format goes by that name, or if the two
-            characters draw a picture :func:`parse_save` would not read
-            back as this maze
+        ValueError: If no format goes by that name, if a row of the
+            maze draws as nothing but whitespace - a line the reader
+            skips, so only the document form carries such a maze - or
+            if the two characters draw a picture :func:`parse_save`
+            would not read back as this maze
     """
 
     if form not in FORMATS:

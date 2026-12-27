@@ -183,16 +183,24 @@ The same two options name the characters a picture is *written* with, so the
 maze can go out in the characters the other tool reads:
 
 ```bash
-python -m py_maze --wall-char '#' --open-char '.' --save drawn.txt --quiet
+python -m py_maze -w 3 -H 2 --seed 2024 --wall-char '#' --open-char '.' --save handoff.txt --quiet
 ```
 
-**`drawn.txt`:**
+**`handoff.txt`:**
 
 ```
 #.#####
+#.#...#
+#.###.#
 #.....#
 #####.#
 ```
+
+The size and the seed are there so the command draws that picture and not
+another one. Left off, it draws the `normal` preset - nine by eleven cells,
+nineteen characters across and twenty-three down - in whatever shape the run
+happens to pick, which is the usual way to call it and the wrong way to
+show it.
 
 **A picture drawn with anything but `*` and the space is no longer a save
 file.** The `# py_maze save` header says the format decides a file's
@@ -201,15 +209,18 @@ pair rather than writing one `--load` would then read with the wrong
 characters and turn down. The file above loads back under the same two
 options and under nothing else, and it carries no seed comment, a comment
 being a line a maze drawn with the comment character could have drawn
-itself. A collectible is still `$`, and
-`--format json` is unaffected: a document carries the grid as JSON, which has
-no characters to change.
+itself - the seed above is in the command, not in the file. A collectible
+is still `$`, and `--format json` is unaffected: a document carries the grid
+as JSON, which has no characters to change.
 
 A pair this maze could not be read back from is refused rather than written:
 py_maze reads the picture back before writing it and exits `2` with nothing
-on disk where what comes back is not the maze that went in. See
-[what a named pair costs](options.md#what-a-named-pair-costs) for the two
-pairs that are refused and why.
+on disk where what comes back is not the maze that went in. One row is
+refused whatever the pair, the format's own included - a row that draws as
+nothing but whitespace is a line the reader skips, so the picture would come
+back a row short, and only `--format json` carries such a maze. See
+[what a named pair costs](options.md#what-a-named-pair-costs) for the pairs
+that are refused and why.
 
 ## Status Codes
 

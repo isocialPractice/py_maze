@@ -162,10 +162,16 @@ Two things follow from spaces being significant:
   whitespace on save turns a valid file into a ragged one. py_maze's own
   files never end a line with a space, because the rightmost column of a
   maze is always wall.
-- **A line of nothing but open cells cannot be written.** A line with no
-  non-whitespace character in it is skipped as a blank line, so a row of
-  all spaces disappears rather than loading. This never arises in a maze
-  py_maze carves, where the left and right columns are wall.
+- **A line of nothing but open cells cannot be written**, and py_maze
+  refuses to write one. A line with no non-whitespace character in it is
+  skipped as a blank line, so a row of all spaces would load as nothing at
+  all and the maze would come back a row short. Rather than write a file
+  under the header that reads back as a different maze, `--save` stops with
+  status `2` and leaves nothing on disk, naming the row. This never arises
+  in a maze py_maze carves, where the left and right columns are wall, so
+  the mazes it reaches are the ones a document or a library caller built.
+  The JSON form carries such a maze: a row is a grid entry there whether or
+  not a picture could draw it.
 
 ### The Shape of the Maze
 
