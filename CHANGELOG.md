@@ -34,6 +34,25 @@ rather than in a document on disk.
 
 > 1 earlier entry in `CHANGELOG-2025.md`, newest first.
 
+## [Unreleased]
+
+### Fixed
+
+- **The refused-row message names a remedy that works.** `save_lines` ended
+  its refusal "Only the JSON document carries a maze with such a row", and a
+  picture carries it too: the row draws as whitespace under the pair that
+  drew it and not under every pair, so the maze whose row is all open cells
+  goes out whole under `--open-char .` and `--load` reads it back identical.
+  Read off a document whose grid is
+  `[[T,T,T,T,T],[F,F,F,F,F],[T,T,T,T,T]]`, which `1.0.0a31` sent to
+  `--format json` while `--open-char .` wrote and reloaded it. The message
+  names the pair and the document now, and `docs/options.md`,
+  `docs/scripting.md`, the `write_save` docstring and the door test that
+  said the same thing of its own maze no longer say a refused maze has no
+  picture form. The refusal itself is unchanged - measured over every grid
+  up to four by three against five pairs, it refuses exactly the pictures
+  `parse_save` would not read back
+
 ## [1.0.0a31] - 2026-12-26
 
 The `# py_maze save` header is the claim that the format decides a file's
@@ -63,12 +82,13 @@ asserting one of them asserts the pair.
 
 ### Changed
 
-- **A save refused for the maze no longer names two options the run never
-  passed.** The command line reported every `ValueError` out of `write_save`
-  as `--wall-char and --open-char`, and the refusal above reaches a run
-  drawing in the format's own pair, which names neither. A run that named a
-  pair still reads it against the two options; one that named neither reads
-  it against `--save`, which is the option it did pass
+- **A save refused for the maze no longer names two options a default run
+  never passed.** The command line reported every `ValueError` out of
+  `write_save` as `--wall-char and --open-char`, and the refusal above
+  reaches a run drawing in the format's own pair, which normally names
+  neither. A run drawing with any other pair still reads it against the two
+  options; one drawing in the format's own reads it against `--save`, the
+  option it did pass
 - **The options page, the save-format page and the scripting page say the
   row is refused.** The save-format page said a line of nothing but open
   cells "cannot be written" while py_maze wrote one, which is the sentence

@@ -397,9 +397,11 @@ that draws as nothing but whitespace is a line the reader skips, so the
 picture would come back a row short - and with the format's own space for
 an open cell, that is a row of nothing but open cells. py_maze refuses it
 the same way, with status `2` and no file on disk, and says `--save` rather
-than naming two options a run drawing in the default pair never passed.
-Such a maze has no picture form at all; `--format json` carries it, a grid
-entry being a row whether or not a picture could draw it. No maze py_maze
+than naming two options a run drawing in the default pair has no need of.
+The maze still has a picture form, and the refusal names it: a pair that
+draws that row with a non-whitespace character carries it - `--open-char .`
+over a row of open cells - and so does `--format json`, a grid entry being a
+row whether or not the default pair could draw it. No maze py_maze
 carves has such a row - the left and right columns are wall - so the route
 in is a document loaded with `--load` or a grid built by a caller of the
 library. That one is read off the drawn lines rather than out of a reading,

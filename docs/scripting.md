@@ -218,7 +218,8 @@ py_maze reads the picture back before writing it and exits `2` with nothing
 on disk where what comes back is not the maze that went in. One row is
 refused whatever the pair, the format's own included - a row that draws as
 nothing but whitespace is a line the reader skips, so the picture would come
-back a row short, and only `--format json` carries such a maze. See
+back a row short, and that maze goes out under another pair or as
+`--format json`. See
 [what a named pair costs](options.md#what-a-named-pair-costs) for the pairs
 that are refused and why.
 

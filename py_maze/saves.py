@@ -384,8 +384,9 @@ def save_lines(grid, collectibles=(), seed=None, wall=WALL_MARKER,
         raise ValueError(
             "row %d of this maze draws as nothing but whitespace, which "
             "the reader skips as a blank line, so the picture would come "
-            "back a row short. Only the JSON document carries a maze with "
-            "such a row" % blank)
+            "back a row short. A pair that draws that row with a "
+            "non-whitespace character carries this maze, and so does the "
+            "JSON document" % blank)
 
     lines = []
     if own:
@@ -563,9 +564,10 @@ def write_save(path, grid, collectibles=(), seed=None, solution=None,
         OSError: If the file cannot be written
         ValueError: If no format goes by that name, if a row of the
             maze draws as nothing but whitespace - a line the reader
-            skips, so only the document form carries such a maze - or
-            if the two characters draw a picture :func:`parse_save`
-            would not read back as this maze
+            skips, so that maze goes out as a document or under a pair
+            drawing the row with a non-whitespace character - or if
+            the two characters draw a picture :func:`parse_save` would
+            not read back as this maze
     """
 
     if form not in FORMATS:

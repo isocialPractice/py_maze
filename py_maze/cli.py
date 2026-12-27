@@ -941,12 +941,14 @@ def main():
                                                     OPEN_MARKER):
                 parser.error("--wall-char and --open-char: %s" % error)
 
-            # a run drawing in the format's own pair named neither
-            # option, and the one refusal it can meet is about the maze
-            # rather than about the characters: a row that draws as
-            # nothing but whitespace has no picture form at all. Naming
-            # the two options over that sends a reader after options
-            # they did not pass and could not usefully change
+            # the pair is the format's own, so the only refusal left is
+            # the blank drawn row, and that one is about the maze
+            # rather than about the characters: it is the row the
+            # reader skips whichever pair drew it. The test above is on
+            # the values, so a run that spelled the default pair out
+            # reads against --save as well - either way the refusal
+            # itself names what would carry the maze, a pair drawing
+            # that row with a non-whitespace character or the document
             parser.error("--save: %s" % error)
 
     # a save file written to standard output is the whole of it, so the

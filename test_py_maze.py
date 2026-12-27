@@ -16702,18 +16702,22 @@ class TestADoorOnTheFirstColumn(unittest.TestCase):
         # the grid, so the marker reaches no file whatever column the
         # door is on. It is read off maze_lines, which is the one call
         # save_lines draws its rows with and the one it hands nothing
-        # but the collectibles - this maze has no picture form of its
-        # own, per the test below
+        # but the collectibles - this maze draws no picture in the
+        # format's own pair, per the test below
         drawn = py_maze.maze_lines(self.grid)
 
         self.assertEqual(drawn, list(self.PICTURE))
         self.assertNotIn(py_maze.DOOR_MARKER, '\n'.join(drawn))
 
-    def test_this_maze_has_no_picture_form_to_carry_a_door_into(self):
+    def test_the_format_s_own_pair_draws_no_picture_of_this_maze(self):
         # the row of all spaces is one the reader skips as blank, so
         # the picture would come back a row short. save_lines refuses
         # it rather than writing it, which is the whole of the trip
-        # this maze gets: no file is written, so no door reaches one
+        # this maze gets in the format's own pair: no file is written,
+        # so no door reaches one. A pair drawing the open cell with a
+        # non-whitespace character does carry it - '*' and '.' write
+        # and reload it whole - and carries no door either, the
+        # drawing above being the one save_lines does whatever the pair
         with self.assertRaises(ValueError) as caught:
             py_maze.save_lines(self.grid, seed=2024)
 
