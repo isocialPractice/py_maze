@@ -3,6 +3,7 @@ title: Cheat sheet
 summary: >-
   The options, the keys, the markers, the codes and the public names, dense
   and without explanation. For a reader who has already read the rest.
+toc: true
 ---
 
 ## Options

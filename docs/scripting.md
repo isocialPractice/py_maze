@@ -3,6 +3,7 @@ title: Scripting py_maze
 summary: >-
   Everything for the run that is not being watched: a quiet maze, a JSON
   document, standard input and output, and a status code per failure.
+toc: true
 ---
 
 Everything below is for the run that is not being watched: a maze generated

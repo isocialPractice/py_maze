@@ -3,6 +3,7 @@ title: How to play
 summary: >-
   The keys, the status line, the end-of-game summary, and what the screen is
   doing between one move and the next.
+toc: true
 ---
 
 1. Run `py_maze` from your terminal

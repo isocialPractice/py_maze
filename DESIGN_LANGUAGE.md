@@ -99,6 +99,7 @@ reading as walls.
 | `--accent-bar` | 3px | The vignette stroke, at the same 1.49 ratio |
 | `--radius` | 0 | Every corner in the artwork is square |
 | Content measure | 76ch | Long enough for a wide maze, short enough to read |
+| `--toc-width` | 200px | What is left beside the measure at 1200px, less the gutter |
 
 The header carries a 12px ruled ground, the pattern pitch of the logo drawn
 as a repeating gradient, and a 3px bar under it in the accent tone. The menu
@@ -107,9 +108,11 @@ the vignette line the logo rules its lettering off with.
 
 ## Layout and menu
 
-The site has fourteen pages, so the menu is a side menu, grouped, and fixed
-in position. Its groups collapse, and the group holding the page being read
-is open when the page loads.
+The site has more pages than a top bar would hold, so the menu is a side
+menu, grouped, and fixed in position. Its groups collapse, and the group
+holding the page being read is open when the page loads. The search field
+sits above the groups, so it is inside the drawer at a width where there is
+nowhere else to put it.
 
 Below 900px the side menu leaves the flow and becomes a drawer behind a
 button in the header. The button is the only thing that is added at that
@@ -133,6 +136,25 @@ The scroll is not simply left switched on at every width. Making a
 that no selector can reach, so a table given the scroll on a desktop screen
 stops at its widest row rather than at the measure, and a page of tables
 ends as raggedly as its content happens to be wide.
+
+One width adds something rather than taking it away. Past 1200px the menu's
+264px and the 76ch measure no longer fill the 1280px shell between them, and
+200px of what is left is where a long page's own contents stand: a sticky
+panel listing that page's level 2 headings, in the panel tone with the 3px
+accent bar down its left edge. At 1200px exactly the measure gives up about
+40px to make room, which leaves it the width of roughly 72 characters, and
+above 1240px it gives up nothing. Under that width the same panel is folded above the text behind a
+summary, so a narrow screen is offered the contents rather than given twenty
+lines of them to scroll past. The stylesheet is what moves it and the script
+is what folds it, at the one width written into both.
+
+Three controls are drawn muted and out of the way until they are wanted: the
+anchor beside a heading, the copy control over a code block, and - by the
+same rule read the other way - both of them from the start on a touch
+screen, where there is no pointer to hover with and a control revealed by
+hovering is a control that is never there. Each is the muted ink at the
+smallest size in the scale, so a page carries them without the eye having to
+step over them on the way down.
 
 Focus is drawn with a 2px outline in the ink tone at a 2px offset, on every
 control, and the menu is reachable by keyboard in the order it is read.
@@ -169,3 +191,15 @@ icon at the same 900px the menu becomes a drawer at. Both are settled before
 the first paint, so no reader watches the wrong mark being replaced. The
 favicon needs no pair: it is the dark ink under a light outline, which reads
 on a light tab and on a dark one.
+
+Two mazes are drawn as pictures too, and those are generated rather than
+drawn: `docs/assets/mazes/style-box.svg` and `style-block.svg`, each the
+shapes the characters of that drawing style stand for - a bar across a cell
+and a bar down it, or the whole cell filled. They are the two styles whose
+characters are the point of the example and are what a browser reads worst,
+so a picture of the shapes is the only way that page can show what it says
+it is showing. Each is one `#6c757d` path over no background at all, which
+is the one tone in the palette that carries a graphic on the light ground
+and on the dark one, so these need no pair the way the marks above do. The
+characters stay folded under each picture, which is what a screen reader
+reaches and what a reader copies.

@@ -35,6 +35,8 @@ dynamic = ["version"]
 
 [project.urls]
 Homepage = "https://github.com/isocialPractice/py_maze"
+# the documentation site's address is recorded in docs/_config.yml, as
+# url and baseurl; this is a copy of that join and the suite holds it to it
 Documentation = "https://isocialpractice.github.io/py_maze/"
 Repository = "https://github.com/isocialPractice/py_maze"
 Changelog = "https://github.com/isocialPractice/py_maze/blob/main/CHANGELOG.md"

@@ -68,6 +68,24 @@
 <div class="shell">
 
   <nav class="menu" id="menu" aria-label="Documentation">
+
+    {%- comment -%}
+      The search box ships hidden and the script reveals it: the index it
+      reads is a file this site publishes, written at build time by
+      docs/_build/search_index.py, so with the script left out the field
+      would take a query and have nothing to answer it with. The path to
+      the index goes through relative_url like every other link the
+      layout writes, a project site being served from /<repo>/.
+    {%- endcomment -%}
+    <form class="search" role="search" hidden
+          data-index="{{ '/search-index.json' | relative_url }}">
+      <label class="search-label" for="search-field">Search</label>
+      <input class="search-input" id="search-field" type="search"
+             autocomplete="off" placeholder="Search the documentation">
+      <p class="search-status" role="status"></p>
+      <ul class="search-results"></ul>
+    </form>
+
     {% for group in site.data.nav %}
       {% assign holds_page = false %}
       {% for item in group.items %}
@@ -90,7 +108,13 @@
     {% endfor %}
   </nav>
 
-  <main class="content" id="content">
+  {%- comment -%}
+    A page long enough to want its own contents says so in its front
+    matter, and the script builds the panel out of the page's own level 2
+    headings. Which pages those are is held against their length by the
+    suite rather than decided here or in the script.
+  {%- endcomment -%}
+  <main class="content{% if page.toc %} wants-toc{% endif %}" id="content">
     <article class="page">
       {% if page.title %}
       <h1 class="page-title">{{ page.title }}</h1>

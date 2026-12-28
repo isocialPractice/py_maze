@@ -3,6 +3,7 @@ title: Generating a maze
 summary: >-
   How a maze is carved, how to open its dead ends, how to get the same maze
   back tomorrow, and how to scatter pickups through it.
+toc: true
 ---
 
 ## Carving Algorithms

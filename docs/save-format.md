@@ -3,6 +3,7 @@ title: The py_maze save format
 summary: >-
   The header, the seed comment, the markers, the ragged-line rule and what a
   reader refuses, so another tool can write a file py_maze will load.
+toc: true
 ---
 
 A save file is the maze exactly as it is drawn, under a short header

@@ -82,12 +82,19 @@ DIFFICULTIES = {
 DEFAULT_DIFFICULTY = 'normal'
 
 # the status codes a run exits with, so a script can tell one failure
-# from another without reading the message it was given
-EXIT_OK = 0
-EXIT_USAGE = 2             # argparse's own, for an option it will not take
-EXIT_SAVE_FILE = 3         # the file is not a maze this build can read
-EXIT_FILE_ERROR = 4        # the file could not be read, or written
-EXIT_NO_WAY_THROUGH = 5    # the maze has no route from entrance to exit
+# from another without reading the message it was given. The comment
+# beside a code is the sentence docs/scripting.md tables it under, word
+# for word: TestStatusCodesAreTabled reads both sides, so a code added
+# here and left off the table, or described there in other words, fails
+# a test rather than leaving a script to find out
+#
+# 2 is argparse's own rather than a number this module chose, which is
+# why it is the one gap in the run
+EXIT_OK = 0                # The run finished
+EXIT_USAGE = 2             # An option the command line will not take
+EXIT_SAVE_FILE = 3         # A file that is not a maze this build can read
+EXIT_FILE_ERROR = 4        # A file that could not be read, or written
+EXIT_NO_WAY_THROUGH = 5    # A maze with no way from the entrance to the exit
 
 
 def maze_dimension(value):

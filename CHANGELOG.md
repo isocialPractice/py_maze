@@ -30,11 +30,84 @@ written beside a working copy the roll has run in rather than into the
 repository: in a clone the entries they count are in this file's history
 rather than in a document on disk.
 
-> 42 earlier entries in `CHANGELOG-2026.md`, newest first.
+> 43 earlier entries in `CHANGELOG-2026.md`, newest first.
 
 > 1 earlier entry in `CHANGELOG-2025.md`, newest first.
 
 ## [Unreleased]
+
+### Added
+
+- **The site's pages carry their own navigation.** Every heading gains an
+  anchor beside it, so a reader can hand somebody the paragraph they mean
+  rather than the page it is on; a page over 200 lines gains a contents panel
+  built from its own level 2 headings, standing in the 200px the 1280px shell
+  leaves beside the 76ch measure past 1200px and folded above the text under
+  that width; every code block gains a copy control; and the side menu gains a
+  search over the pages. All four are built by `docs/assets/js/site.js` rather
+  than shipped in the page doing nothing, so the site keeps the promise that
+  script's first comment makes: with it left out there is no control to press
+  and nothing to explain, and the build gives every heading an id either way,
+  so a paragraph stays linkable from a page that never ran a line of it. Which
+  pages ask for a contents panel is a `toc: true` in their front matter, read
+  against their length by the suite rather than decided by eye
+- **The search reads an index the site publishes, not a service.** The Pages
+  workflow runs `docs/_build/search_index.py` before Jekyll builds, writing
+  `docs/search-index.json`: one entry a page, carrying its title, its summary
+  and its own level 2 and 3 headings. That is 9,642 bytes against the 192,793
+  the pages are as Markdown, which is what makes it a file to fetch on the
+  first key a reader presses rather than a page's worth of prose to download
+  before the first query. It is generated rather than committed because a
+  committed index is one that can fall behind the pages it indexes, and
+  `.gitignore` keeps it out for the same reason. The script also holds the one
+  reading of what anchor a heading answers to, and the suite reads every link
+  on the site through that function rather than writing a second copy of it
+- **A page of worked examples**, `docs/examples.md`, with three whole jobs on
+  it rather than one option at a time: a maze piped through another tool, a
+  maze drawn by a script and played by py_maze, and a maze read out of a
+  document. Every one of them is run by the suite as it is written, the page's
+  own scripts executed rather than read - the pipeline's reporting script, the
+  script that draws a comb no carving algorithm would produce, and the
+  hand-written document, each held to the output the page shows character for
+  character
+- **The two styles a browser reads worst are drawn rather than typed.** The
+  `box` and `block` pictures on `docs/options.md` are there to be judged by
+  eye, and the characters they are made of are the one thing a page cannot
+  show: the light cross is meant to join into a lattice and the full block to
+  read as one solid wall, and the line height the prose around them uses seams
+  both. `docs/_build/maze_images.py` draws the shapes those characters stand
+  for - a bar across a cell and a bar down it, or the whole cell filled - in
+  the one tone of the palette that carries a graphic on both grounds, so
+  nothing is set in a font and one file reads on both themes. Those two are
+  committed rather than built, so the repository and the site show the same
+  maze, and the suite redraws both from the commands the page shows and takes
+  each drawing apart again to hold it against the maze py_maze printed. The
+  characters stay folded under each picture, which is what a screen reader
+  reaches and what a reader copies
+- **Four checks that hold the pages to the package.** Every option
+  `build_parser` defines is tabled on `docs/options.md`, with the short form
+  the parser takes beside it; every status code `py_maze.cli` exports is
+  tabled on `docs/scripting.md` in the words the module states beside the
+  definition; every link between pages names a page the build writes and an
+  anchor the page carries a heading for; and the site's address is read out of
+  `docs/_config.yml` and held against the manifest's Documentation URL and the
+  README's link to the site, which is the three places that address was
+  written separately
+
+### Changed
+
+- **The site's address is recorded in one place.** `docs/_config.yml`'s `url`
+  and `baseurl` are the record, being the two lines the site is actually built
+  from; the manifest and the README carry a copy and the suite holds both to
+  that join. The suite had been a fourth copy - two tests asserted the address
+  and the base path as literals - and derives them now
+- The comment beside each `EXIT_` code in `py_maze/cli.py` is the sentence
+  `docs/scripting.md` tables that code under, word for word. Two of the five
+  were near-paraphrases of their row and `EXIT_OK` had no comment at all
+- `TestRepositoryTextShape` reads the scripts under `docs/_build/` for their
+  width and their blank lines, to the same numbers the package is held to.
+  They are Python the repository carries, and the walk over `py_maze/` says
+  nothing about them
 
 ### Fixed
 
@@ -1735,63 +1808,3 @@ the plain tally did the same at 31 to 34 and parted `moves` from its count at
   come down at different times and why, and that an answer never outlasts
   the errand it was about. `docs/playing.md` and `docs/library.md` record
   that a run of spaces is taken over a single one where the row holds both
-
-## [1.0.0a10] - 2026-10-27
-
-The padding that moves a console's break onto a space now takes the rest of
-that run of spaces with it, so a line broken inside a separator starts the
-row below on its word.
-
-Found reviewing `1.0.0a9`, which is the version that introduced it.
-`wrap_on_spaces` cuts on the last space that still fills the row and carries
-the rest of the line over from the character after the cut, which is exactly
-right for a separator one space wide. The controls line separates its words
-that way and showed nothing; the tally separates its fields with three
-spaces, and padding the tally in `1.0.0a9` is what first sent a run of them
-through the helper.
-
-**The row below opened on a space.** On a 20 column console
-`--mode quest --collectibles 9` breaks the 47 character tally on the second
-of the three spaces after `moves 0`, so the row under it read
-` collected 0/9` with a space in column 1 and the field no longer sat under
-the one above it. The test written for this in `1.0.0a9` asked the question
-at 29 columns alone, where the cut falls on the last space of the run and
-there is nothing left to lead, so the widths that produced the fault were
-the ones the assertion did not reach.
-
-### Fixed
-
-- **A break that fell inside a run of spaces left the rest of the run
-  leading the row below.** `wrap_on_spaces` takes the spaces still to come
-  off with the break, so a row below starts on its word whether its
-  separator was one space wide or three. Stripping them can only shorten the
-  padded line, so the rows it occupies are never more than before and the
-  reserve `fit_to_terminal` counts is unchanged. The widths where the cut
-  falls inside a separator are asked now rather than the one width where it
-  falls on the separator's last space, and every width either of them wraps
-  on is checked against two of the tallies the game builds - the plain tally
-  carrying a pickup, and the quest tally carrying both counts
-- **A dropped line's row was wiped where the new frame ends rather than
-  where that line was drawn.** `frame_diff` measured the rows of
-  `previous[len(current):]` and wiped that many starting below `current`,
-  which is the same run of rows only while the lines `current` kept occupy
-  as many rows as the ones they replace. A line that lost a wrap left the
-  count right and the position wrong:
-  `frame_diff(['a' * 50, 'b'], ['a'], size=(39, 24))` wiped the row the
-  retained line had been carried onto and left `b` standing a row below the
-  frame. Both ends are measured as `previous` was drawn now - from below the
-  lines `current` kept to the bottom of the older frame - and the wipe still
-  starts no higher than the row the addressing counted to, so a row the new
-  frame has taken for itself is never erased. `MazeGame.render` cuts
-  `previous` to the length of `current` before the call, so nothing is
-  dropped there and what it writes is unchanged
-- The reproduction of the erased tally in `## [1.0.0a9]` and `KNOWN_BUGS.md`
-  read `   collected 0/9` for what `--mode plain` lost at 20 columns. The
-  tally the rest of that paragraph is read from carries a one digit move
-  count, which leaves two spaces on the row below rather than three
-
-### Changed
-
-- `docs/playing.md` records that a break falling inside a run of spaces
-  takes the rest of the run with it, beside what it already says about the
-  break being moved onto a space at all

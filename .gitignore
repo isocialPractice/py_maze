@@ -33,6 +33,12 @@ env/
 # Local scratch space
 .tmp/
 
+# The documentation site's search index, written by
+# docs/_build/search_index.py. The Pages workflow writes it on every
+# build, so the repository carrying a copy would only be a copy that can
+# fall behind the pages it indexes.
+docs/search-index.json
+
 # Drafts left for the operator rather than for the project, written to the
 # folder the `## Blog Posts` rule in .claude/constants.md names. Each one is
 # a post waiting on a person to read it, not repository history.

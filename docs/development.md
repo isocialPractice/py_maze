@@ -3,6 +3,7 @@ title: Development
 summary: >-
   The repository as a map, what each module owns, where the version lives,
   how the tests are run and how this site is built.
+toc: true
 ---
 
 The project structure:
@@ -12,6 +13,7 @@ py_maze/
 ├── py_maze/                # The package itself
 │   └── algorithms/         # The ways a maze can be carved, one to a module
 ├── docs/                   # This site, one Markdown page to a file
+│   ├── _build/             # The scripts that write the site's generated files
 │   ├── _layouts/           # The one layout every page is drawn in
 │   ├── assets/             # The stylesheet, the one script and the marks
 │   └── save-format.md      # The save file, for a tool that writes one
@@ -199,6 +201,60 @@ The marks the header draws sit beside them in `docs/assets/`: a wordmark and
 an icon in each of the two inks, and the icon again as the tab's favicon. A
 file added there and drawn by nothing, or drawn by the layout and missing
 from there, fails the suite.
+
+### What the Pages Gain From the Script
+
+`docs/assets/js/site.js` is the one script the site runs, and nothing in it
+is needed to read a page. It draws the menu groups and the drawer, the theme
+toggle, the anchor beside each heading, the contents panel a long page
+carries, the copy control on each code block, and the search. Every one of
+those is built by the script rather than shipped in the page doing nothing,
+so with the script left out there is no control to press and nothing to
+explain. The build gives every heading an id of its own either way, so a
+paragraph is linkable from a page that never ran a line of it.
+
+A page asks for its own contents by setting `toc: true` in its front matter,
+and the panel is built out of that page's own level 2 headings: beside the
+text past 1200px and folded above it under that width. Which pages ask is
+read against their length by the suite rather than decided by eye, so a page
+that grows past 200 lines and does not ask fails a test.
+
+### The Two Generated Files
+
+Two things the site publishes are generated rather than written, and the
+scripts that write them are in `docs/_build/`. Jekyll leaves a folder opening
+with an underscore out of the build, and `docs/_config.yml` names it as well,
+so neither script is published.
+
+`search_index.py` writes `docs/search-index.json`, which is what the search
+reads: one entry a page, carrying its title, its summary and its own level 2
+and 3 headings, which is 9,642 bytes against the 192,793 the pages are as
+Markdown. The Pages workflow runs it before Jekyll builds, so the index is written
+at build time and cannot fall behind the pages it indexes; `.gitignore` keeps
+it out of the repository for the same reason. It also holds the one reading of
+what anchor a heading answers to, and the suite reads every link on the site
+through that function rather than writing a second copy of it.
+
+`maze_images.py` draws the two mazes on [the options page](options.md) that
+are shown as pictures rather than as characters. Those two are the `box` and
+`block` styles, whose characters are the point of the example and are what a
+browser reads worst: the light cross is meant to join into a lattice and the
+full block to read as one solid wall, and the line height the prose around
+them uses seams both. The tool draws the shapes the characters stand for, in
+the one colour that reads on both themes, so nothing is set in a font. Those
+pictures are committed rather than built, so the repository and the site show
+the same maze, and the suite redraws both from the commands the page shows and
+holds the files to what comes out. Regenerating one is:
+
+```bash
+python -m py_maze -d easy --seed 2024 -q --style box \
+    | python3 docs/_build/maze_images.py --out docs/assets/mazes/style-box.svg
+```
+
+The characters stay under each picture, folded, which is what a screen reader
+reaches and what a reader copies.
+
+### What the Suite Reads Here
 
 The suite reads these pages as well as the code. The worked example on
 [the library page](library.md) is executed and its output compared character

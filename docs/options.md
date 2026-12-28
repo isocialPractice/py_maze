@@ -3,6 +3,7 @@ title: Command-line options
 summary: >-
   Every flag py_maze takes, the short form beside it, what it defaults to and
   what it changes.
+toc: true
 ---
 
 | Option | Short | Default | Description |
@@ -237,8 +238,15 @@ python -m py_maze -d easy --seed 2024 -q --style box
 
 **Output:**
 
-```
-start
+<figure class="maze-figure">
+<img src="assets/mazes/style-box.svg" width="208" height="208"
+     alt="A thirteen by thirteen maze whose walls are drawn as a lattice: each wall cell is a bar across it and a bar down it, and the bars of neighbouring cells join into unbroken lines.">
+<figcaption>Drawn as the shapes the characters stand for, so the lattice joins up here the way it joins up in a terminal rather than the way the browser's own monospace font happens to set it. The characters themselves are under the picture.</figcaption>
+</figure>
+
+<details class="maze-text">
+<summary>The same maze as characters</summary>
+<pre><code>start
 ┼ ┼┼┼┼┼┼┼┼┼┼┼
 ┼ ┼     ┼   ┼
 ┼ ┼┼┼ ┼ ┼┼┼ ┼
@@ -253,7 +261,8 @@ start
 ┼         ┼ ┼
 ┼┼┼┼┼┼┼┼┼┼┼ ┼
 end
-```
+</code></pre>
+</details>
 
 A wall here is a whole cell rather than the edge of one, so the character
 has to fill a cell. The light cross is the one box-drawing character that
@@ -271,8 +280,15 @@ python -m py_maze -d easy --seed 2024 -q --style block
 
 **Output:**
 
-```
-start
+<figure class="maze-figure">
+<img src="assets/mazes/style-block.svg" width="208" height="208"
+     alt="A thirteen by thirteen maze whose walls are drawn as solid filled cells, so the maze reads as one wall with the corridors cut out of it.">
+<figcaption>Drawn as the shapes the characters stand for, so the wall is solid here rather than seamed by the line height the prose around it uses. The characters themselves are under the picture.</figcaption>
+</figure>
+
+<details class="maze-text">
+<summary>The same maze as characters</summary>
+<pre><code>start
 █ ███████████
 █ █     █   █
 █ ███ █ ███ █
@@ -287,7 +303,8 @@ start
 █         █ █
 ███████████ █
 end
-```
+</code></pre>
+</details>
 
 A style carries every marker a picture is made of, a mode's own included,
 so whatever is laid over the maze is drawn in the style the run is drawing

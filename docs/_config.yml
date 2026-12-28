@@ -14,6 +14,13 @@ description: >-
 
 # A project site is served from /<repo-name>/ rather than from /, so every
 # link is built from this base rather than from the host root.
+#
+# These two lines are where the site's own address is recorded, and the
+# only place it is decided: url and baseurl joined are the address, the
+# manifest's Documentation URL and the README's link to the site are both
+# held against that join by TestTheSiteUrlIsRecordedOnce, and the suite
+# reads it here rather than writing a fourth copy of it. Move the site and
+# this is the line to change.
 url: https://isocialpractice.github.io
 baseurl: /py_maze
 
@@ -45,3 +52,7 @@ exclude:
   - Gemfile
   - Gemfile.lock
   - vendor
+  # the scripts that write the site's generated files, which the Pages
+  # workflow runs before this build. A folder opening with an underscore
+  # is already left out; naming it says so where a reader is looking
+  - _build

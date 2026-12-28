@@ -3,6 +3,7 @@ title: Reading a maze
 summary: >-
   What --stats measures, what each number says about the maze, and how the
   difficulty score is put together.
+toc: true
 ---
 
 Carving a maze and solving one both leave a grid behind. `--stats` reads that

@@ -8,43 +8,139 @@ into a `## Complete` section at the bottom of this file.
 
 ## Current
 
-- [ ] Check that every option `build_parser` defines is tabled on
-  `docs/options.md`, the way the library page's tables are already checked
-  against `__all__`, so an option added without documentation fails
-  - From: The Documentation Site
-- [ ] Check that every status code `py_maze.cli` exports is tabled on
-  `docs/scripting.md` with the same wording the message uses
-  - From: The Documentation Site
-- [ ] Check every link on the site in the suite: an internal link that names
-  no page, and an anchor that names no heading, are both failures worth
-  catching before a reader finds them
-  - From: The Documentation Site
-- [ ] Add anchor links to every heading on a page, so a reader can link to
-  the paragraph they mean rather than to the page it is on
-  - From: The Documentation Site
-- [ ] Add an in-page table of contents to the longer pages, built from their
-  own level 2 headings, fixed beside the text on a wide screen and folded
-  above it on a narrow one
-  - From: The Documentation Site
-- [ ] Add a "copy" control to every code block, so a reader takes a command
-  without selecting it, and leave the block readable with the script turned
-  off
-  - From: The Documentation Site
-- [ ] Add a search over the pages, built from a small index generated at
-  build time rather than from a hosted service, so the site keeps its
-  promise of no dependency and no network call
-  - From: The Documentation Site
-- [ ] Record the site's URL in one place rather than in the README, the
-  manifest and `docs/_config.yml` separately, and check the three agree
-  - From: The Documentation Site
-- [ ] Give the site a page of worked examples: a maze piped through another
-  tool, a maze drawn by a script and played by py_maze, and a maze read out
-  of a document, each runnable as written and each run by the suite
-  - From: The Documentation Site
-- [ ] Add the mazes the site shows as generated images rather than as
-  characters, only where the characters are genuinely hard to read, and keep
-  the text version beside each so a screen reader still reaches it
-  - From: The Documentation Site
+- [ ] Draw how close the chaser is on the status line, so standing still
+  has a cost a player can read rather than one they only find out about
+  - `Chaser.step` already solves the whole route from itself to the player
+    and keeps only `path[1]`, so the gap is `len(path) - 1` of a search the
+    mode is paying for already
+  - `status_line` names a tally only when the mode has one, the way it
+    names `items 2/3` for a quest, so a plain game's line is unchanged
+  - It is drawn only once the chase has begun, as `CHASER_MARKER` is, so
+    the maze reads as the plain game until something is following
+  - From: Gameplay Enhancements `->` Existing Game Modes Improvements `->`
+    Chase Mode
+- [ ] Add a `--chase-sight` option bounding how far the chaser can see, so
+  a chase can be broken rather than only outrun: out of sight it walks to
+  the cell it last saw the player on
+  - The gap the search already measures is what decides it, so a player
+    more steps away than the option allows is out of sight and the mode
+    needs no second search and no line of sight across walls
+  - It reads its number through `chase_setting` as `--chase-point` and
+    `--chase-speed` do, so the range holds wherever the number came from
+    rather than only off the command line
+  - The default leaves the chaser seeing the whole maze, so a run that does
+    not pass it plays exactly as chase mode plays today
+  - From: Gameplay Enhancements `->` Existing Game Modes Improvements `->`
+    Chase Mode
+- [ ] Say when the chase begins rather than letting the chaser appear
+  unannounced, so the one moment the mode turns on is a moment the player
+  is told about
+  - `Chaser.start` is the single place that knows the chase has just begun,
+    and it already answers once: `started` is set there and never cleared
+  - The line takes the controls line's own row for `GUIDE_SECONDS`, as
+    `GUIDE_LINE` does for the guide's answer - it is a sentence too, and
+    read at the same speed - so announcing the chase never changes the
+    height of the frame
+  - It is drawn into the frame rather than printed under it: the chase is
+    beginning rather than ending, so `MazeGame.ending` is not involved
+  - From: Gameplay Enhancements `->` Existing Game Modes Improvements `->`
+    Chase Mode
+- [ ] Say which item a shut door wants when the step onto it is refused,
+  so walking into a door reads differently from walking into a wall
+  - `Quest.unlock` already knows the item and already answers False
+    without saying anything, which `MazeGame.move_player` turns into a
+    step that counts no move
+  - The answer takes the controls line's own row for `GUIDE_SECONDS`, as
+    the guide's answer does through `GUIDE_LINE` - it is a sentence too,
+    and read at the same speed - so the frame keeps its height and the
+    refusal still costs no move
+  - A door already opened and an ordinary wall both stay silent, so the
+    line is only ever drawn for the one refusal a player cannot see the
+    reason for
+  - From: Gameplay Enhancements `->` Existing Game Modes Improvements `->`
+    Quest Mode
+- [ ] Report the chase on the end-of-game summary: the steps the chaser
+  took and the share of the maze it started at, so a run that was followed
+  says how hard it was rather than only how it ended
+  - `Chaser.moves` is counted on every step that moved the chaser and is
+    read nowhere but the suite, which is the summary the comment beside it
+    was kept for
+  - `summary_lines` already carries a line only for a mode that has one -
+    `Items` for a quest, `Outcome` for a chase - so the chase tallies go in
+    beside them rather than onto a screen of their own
+  - A plain game carries neither, exactly as a maze with no pickups carries
+    no collectible tally
+  - From: Gameplay Enhancements `->` Existing Game Modes Improvements `->`
+    Chase Mode
+- [ ] Report a quest laid with fewer stages than `--quest-stages` asked
+  for, so a maze with nowhere left to hide a box says so rather than being
+  played as a shorter quest nobody chose
+  - `place_quest` already drops the door it could not hide a box for and
+    every door after it, and `Quest.stages` counts what it did lay, so the
+    two numbers to compare are both in hand
+  - `notice` is how a run says what it carried on past, as `--chase-point`
+    already uses it for a value it could not read, and standard error
+    keeps a quiet run's output the maze and nothing else
+  - A quest that fitted says nothing, and `docs/modes.md` gains the
+    sentence saying what a small maze does with a long chain
+  - From: Gameplay Enhancements `->` Existing Game Modes Improvements `->`
+    Quest Mode
+- [ ] Check that a door shuts something before it is laid, so a quest
+  carved with `--braid` is either a quest or reported as not one
+  - `reachable` is the flood fill that answers it: a door whose cell, held
+    shut, still leaves the exit in the set it returns is a door with a way
+    round it, and the maze has a second route through
+  - `door_cells` picks its cells off the route alone, which holds for a
+    carved maze having one route between any two cells and stops holding
+    once `--braid` has opened a dead end
+  - The combination stays legal, as `docs/modes.md` says it is: what
+    changes is that the run says the chain gates nothing rather than
+    leaving a player to find that out at the first door
+  - From: Gameplay Enhancements `->` Existing Game Modes Improvements `->`
+    Quest Mode
+- [ ] Draw a door whose item is being carried differently from one whose
+  item is still in its box, so a player can see which door is theirs to
+  open rather than counting the stages off the tally
+  - `Quest.closed_doors` hands every shut door over as one set and
+    `Quest.carried` already says which items are in hand, so the split is
+    a second set rather than a second reading of the maze
+  - `quest_overlay` takes the doors, the boxes and the guide in the order
+    they are drawn, so a fourth marker beside `DOOR_MARKER`, `BOX_MARKER`
+    and `GUIDE_MARKER` is an entry in the same list
+  - The new marker is refused by a picture exactly as the other three are,
+    and `docs/modes.md` tables it with them
+  - From: Gameplay Enhancements `->` Existing Game Modes Improvements `->`
+    Quest Mode
+- [ ] Say in `.claude/constants.md` that the override branch's flag promotion
+  is correct and unexercised here, so the next reader of that block does not
+  raise it a fourth time
+  - **Issue**: under `## Code Review Conditions` `->` `### Initial Prompt`,
+    the override branch's **On complete** splits on whether a deferred review
+    name is on disk. Its *either flag is there* half has never been observed
+    running in this repository, and the reason is the turn cycle rather than
+    the rule: an override turn ends by writing a fresh
+    `.claude/code-review.skipped`, so its reviewer stands down and queues
+    nothing; the turn after finds that name, takes the `Else` branch, promotes
+    it and exits without touching the queue; the reviewer answers the promoted
+    request and deletes it; so the override turn that reviewer queues always
+    arrives with no review name on disk. The pair needs an override header to
+    survive its own turn, which happens only on a partially applied override
+    run or behind a paused override item. Two checks have now been written
+    to wait for it: `Deferred GUI Test 2`'s agent note from 10-09-26, which
+    was retired on 11-24-26 after 46 days and 42 observed lines, and the
+    found issue that retirement raised, worked on 11-25-26 by re-aiming the
+    live check at the invariant the cycle does produce - a deferred name
+    written, found unchanged, promoted, and gone the turn after
+  - **Goal**: `.claude/constants.md` is the user's file and no run edits it,
+    so this item cannot write the note itself. One sentence under the override
+    branch's **On complete** is what it asks for: that the *either flag is
+    there* half is correct and unexercised here, that an override header
+    surviving its own turn is what would exercise it, and that the invariant
+    is watched in `.claude/agent-note.md` instead. Working this item is one
+    read of `.claude/constants.md`: check it off either way, and say in the
+    run's output whether that branch now carries the sentence, so the operator
+    hears about this once per raising rather than once per run
+  - From: Documentation and Chores
 
 ## Fixes and Hardening
 
@@ -99,102 +195,17 @@ The plain walk with something behind it: a `Chaser` waits on the entrance
 until the player has walked the share of the route `--chase-point` names,
 then steps after them at one of the `CHASE_SPEEDS` presets. An item here
 changes what a player is told about the chase, or what the chaser knows.
-
-- [ ] Report the chase on the end-of-game summary: the steps the chaser
-  took and the share of the maze it started at, so a run that was followed
-  says how hard it was rather than only how it ended
-  - `Chaser.moves` is counted on every step that moved the chaser and is
-    read nowhere but the suite, which is the summary the comment beside it
-    was kept for
-  - `summary_lines` already carries a line only for a mode that has one -
-    `Items` for a quest, `Outcome` for a chase - so the chase tallies go in
-    beside them rather than onto a screen of their own
-  - A plain game carries neither, exactly as a maze with no pickups carries
-    no collectible tally
-- [ ] Draw how close the chaser is on the status line, so standing still
-  has a cost a player can read rather than one they only find out about
-  - `Chaser.step` already solves the whole route from itself to the player
-    and keeps only `path[1]`, so the gap is `len(path) - 1` of a search the
-    mode is paying for already
-  - `status_line` names a tally only when the mode has one, the way it
-    names `items 2/3` for a quest, so a plain game's line is unchanged
-  - It is drawn only once the chase has begun, as `CHASER_MARKER` is, so
-    the maze reads as the plain game until something is following
-- [ ] Say when the chase begins rather than letting the chaser appear
-  unannounced, so the one moment the mode turns on is a moment the player
-  is told about
-  - `Chaser.start` is the single place that knows the chase has just begun,
-    and it already answers once: `started` is set there and never cleared
-  - The line takes the controls line's own row for `GUIDE_SECONDS`, as
-    `GUIDE_LINE` does for the guide's answer - it is a sentence too, and
-    read at the same speed - so announcing the chase never changes the
-    height of the frame
-  - It is drawn into the frame rather than printed under it: the chase is
-    beginning rather than ending, so `MazeGame.ending` is not involved
-- [ ] Add a `--chase-sight` option bounding how far the chaser can see, so
-  a chase can be broken rather than only outrun: out of sight it walks to
-  the cell it last saw the player on
-  - The gap the search already measures is what decides it, so a player
-    more steps away than the option allows is out of sight and the mode
-    needs no second search and no line of sight across walls
-  - It reads its number through `chase_setting` as `--chase-point` and
-    `--chase-speed` do, so the range holds wherever the number came from
-    rather than only off the command line
-  - The default leaves the chaser seeing the whole maze, so a run that does
-    not pass it plays exactly as chase mode plays today
+All four of them were queued into `## Current` on 12-28-26, so the section
+stands empty until one of them comes back or a new one is written.
 
 #### Quest Mode
 
 The same maze with the way on shut: `place_quest` spaces `--quest-stages`
 doors along the route, hides what opens each one in a box behind the door
 before it, and puts a guide inside the entrance. An item here is about
-what a player is told of the chain, and about a chain that holds.
-
-- [ ] Say which item a shut door wants when the step onto it is refused,
-  so walking into a door reads differently from walking into a wall
-  - `Quest.unlock` already knows the item and already answers False
-    without saying anything, which `MazeGame.move_player` turns into a
-    step that counts no move
-  - The answer takes the controls line's own row for `GUIDE_SECONDS`, as
-    the guide's answer does through `GUIDE_LINE` - it is a sentence too,
-    and read at the same speed - so the frame keeps its height and the
-    refusal still costs no move
-  - A door already opened and an ordinary wall both stay silent, so the
-    line is only ever drawn for the one refusal a player cannot see the
-    reason for
-- [ ] Draw a door whose item is being carried differently from one whose
-  item is still in its box, so a player can see which door is theirs to
-  open rather than counting the stages off the tally
-  - `Quest.closed_doors` hands every shut door over as one set and
-    `Quest.carried` already says which items are in hand, so the split is
-    a second set rather than a second reading of the maze
-  - `quest_overlay` takes the doors, the boxes and the guide in the order
-    they are drawn, so a fourth marker beside `DOOR_MARKER`, `BOX_MARKER`
-    and `GUIDE_MARKER` is an entry in the same list
-  - The new marker is refused by a picture exactly as the other three are,
-    and `docs/modes.md` tables it with them
-- [ ] Report a quest laid with fewer stages than `--quest-stages` asked
-  for, so a maze with nowhere left to hide a box says so rather than being
-  played as a shorter quest nobody chose
-  - `place_quest` already drops the door it could not hide a box for and
-    every door after it, and `Quest.stages` counts what it did lay, so the
-    two numbers to compare are both in hand
-  - `notice` is how a run says what it carried on past, as `--chase-point`
-    already uses it for a value it could not read, and standard error
-    keeps a quiet run's output the maze and nothing else
-  - A quest that fitted says nothing, and `docs/modes.md` gains the
-    sentence saying what a small maze does with a long chain
-- [ ] Check that a door shuts something before it is laid, so a quest
-  carved with `--braid` is either a quest or reported as not one
-  - `reachable` is the flood fill that answers it: a door whose cell, held
-    shut, still leaves the exit in the set it returns is a door with a way
-    round it, and the maze has a second route through
-  - `door_cells` picks its cells off the route alone, which holds for a
-    carved maze having one route between any two cells and stops holding
-    once `--braid` has opened a dead end
-  - The combination stays legal, as `docs/modes.md` says it is: what
-    changes is that the run says the chain gates nothing rather than
-    leaving a player to find that out at the first door
+what a player is told of the chain, and about a chain that holds. All four
+of them were queued into `## Current` on 12-28-26, so the section stands
+empty until one of them comes back or a new one is written.
 
 ### Further Game Modes
 
@@ -429,43 +440,15 @@ added an option.
 The site in `docs/`, now that it exists: the pages it is still missing, the
 ways it can be read better, and the checks that keep it honest. None of
 these move the version. All ten of them were queued into `## Current` on
-12-24-26, so the section stands empty until one of them comes back or a new
-one is written.
+12-24-26 and worked on 12-28-26, so the section stands empty until one of
+them comes back as a defect or a new one is written.
 
 ## Documentation and Chores
 
 Files the project is expected to carry and the prose the library half needs.
-None of these move the version.
-
-- [ ] Say in `.claude/constants.md` that the override branch's flag promotion
-  is correct and unexercised here, so the next reader of that block does not
-  raise it a fourth time
-  - **Issue**: under `## Code Review Conditions` `->` `### Initial Prompt`,
-    the override branch's **On complete** splits on whether a deferred review
-    name is on disk. Its *either flag is there* half has never been observed
-    running in this repository, and the reason is the turn cycle rather than
-    the rule: an override turn ends by writing a fresh
-    `.claude/code-review.skipped`, so its reviewer stands down and queues
-    nothing; the turn after finds that name, takes the `Else` branch, promotes
-    it and exits without touching the queue; the reviewer answers the promoted
-    request and deletes it; so the override turn that reviewer queues always
-    arrives with no review name on disk. The pair needs an override header to
-    survive its own turn, which happens only on a partially applied override
-    run or behind a paused override item. Two checks have now been written
-    to wait for it: `Deferred GUI Test 2`'s agent note from 10-09-26, which
-    was retired on 11-24-26 after 46 days and 42 observed lines, and the
-    found issue that retirement raised, worked on 11-25-26 by re-aiming the
-    live check at the invariant the cycle does produce - a deferred name
-    written, found unchanged, promoted, and gone the turn after
-  - **Goal**: `.claude/constants.md` is the user's file and no run edits it,
-    so this item cannot write the note itself. One sentence under the override
-    branch's **On complete** is what it asks for: that the *either flag is
-    there* half is correct and unexercised here, that an override header
-    surviving its own turn is what would exercise it, and that the invariant
-    is watched in `.claude/agent-note.md` instead. Working this item is one
-    read of `.claude/constants.md`: check it off either way, and say in the
-    run's output whether that branch now carries the sentence, so the operator
-    hears about this once per raising rather than once per run
+None of these move the version. The one item it held was queued into
+`## Current` on 12-28-26, so the section stands empty until it comes back or
+a new one is written.
 
 ## Complete
 
@@ -4174,5 +4157,42 @@ None of these move the version.
     of its own, and leave a comment saying which `ValueError` the handler
     answers.
   - From: Code Review Override - the named pair is checked and the format's own is not
+- [x] Check that every option `build_parser` defines is tabled on
+  `docs/options.md`, the way the library page's tables are already checked
+  against `__all__`, so an option added without documentation fails
+  - From: The Documentation Site
+- [x] Check that every status code `py_maze.cli` exports is tabled on
+  `docs/scripting.md` with the same wording the message uses
+  - From: The Documentation Site
+- [x] Check every link on the site in the suite: an internal link that names
+  no page, and an anchor that names no heading, are both failures worth
+  catching before a reader finds them
+  - From: The Documentation Site
+- [x] Add anchor links to every heading on a page, so a reader can link to
+  the paragraph they mean rather than to the page it is on
+  - From: The Documentation Site
+- [x] Add an in-page table of contents to the longer pages, built from their
+  own level 2 headings, fixed beside the text on a wide screen and folded
+  above it on a narrow one
+  - From: The Documentation Site
+- [x] Add a "copy" control to every code block, so a reader takes a command
+  without selecting it, and leave the block readable with the script turned
+  off
+  - From: The Documentation Site
+- [x] Add a search over the pages, built from a small index generated at
+  build time rather than from a hosted service, so the site keeps its
+  promise of no dependency and no network call
+  - From: The Documentation Site
+- [x] Record the site's URL in one place rather than in the README, the
+  manifest and `docs/_config.yml` separately, and check the three agree
+  - From: The Documentation Site
+- [x] Give the site a page of worked examples: a maze piped through another
+  tool, a maze drawn by a script and played by py_maze, and a maze read out
+  of a document, each runnable as written and each run by the suite
+  - From: The Documentation Site
+- [x] Add the mazes the site shows as generated images rather than as
+  characters, only where the characters are genuinely hard to read, and keep
+  the text version beside each so a screen reader still reaches it
+  - From: The Documentation Site
 
 </details>

@@ -134,7 +134,10 @@ no em dashes in prose or comments.
 repository: every module under `py_maze/` is held under 80 characters, which
 is the rule above, and `test_py_maze.py` itself to 85, which is a wider
 number for a file whose test names are sentences. The two are separate
-constants in the suite because they are separate numbers.
+constants in the suite because they are separate numbers. The scripts under
+`docs/_build/`, which write the documentation site's generated files, are
+read to the package's number: they are Python the repository carries and the
+walk over `py_maze/` says nothing about them.
 
 Either one is a backstop rather than another rule about width: a line
 continuation that arrives as whitespace leaves valid Python which still
@@ -254,8 +257,9 @@ around the check.
 
 The Python files are held to that PEP 8 rule directly rather than through
 the exemption. Two blank lines in a row is correct between top-level
-definitions, so `test_py_maze.py` and every module under `py_maze/` are
-read for a run of three or more instead - the length PEP 8 names nowhere.
+definitions, so `test_py_maze.py`, every module under `py_maze/` and every
+script under `docs/_build/` are read for a run of three or more instead -
+the length PEP 8 names nowhere.
 Leave two where two belong and one between methods, and nothing here will
 have anything to say about it.
 
@@ -279,18 +283,20 @@ once cost every table on a desktop screen its width.
 
 **The project takes no browser test dependency for this.** A rendered check
 means Playwright and the browser binaries it downloads, on three operating
-systems and every Python version in the matrix, for a static site of
-fourteen pages - against a project that installs nothing to run, nothing to
+systems and every Python version in the matrix, for a static site of a
+dozen-odd pages - against a project that installs nothing to run, nothing to
 test and nothing to build its documentation. The cost is not worth the
 coverage, and the decision is recorded here rather than left to be
 rediscovered.
 
 So a change to a layout rule is checked by rendering it, by hand, at the
-two widths the rules are written for: **360px**, where the menu is a drawer
-and the wide name table on `docs/library.md` has to scroll while the page
-does not, and **1280px**, where two tables of different widths on one page
-both have to end at the paragraph edge. Say in the pull request that you
-did it and what you saw.
+three widths the rules are written for: **360px**, where the menu is a
+drawer and the wide name table on `docs/library.md` has to scroll while the
+page does not; **1100px**, where a long page's contents are folded above
+the text rather than beside it; and **1280px**, where two tables of
+different widths on one page both have to end at the paragraph edge and that
+same contents panel stands in the column beside them. Say in the pull
+request that you did it and what you saw.
 
 ## The Version Number
 

@@ -3,6 +3,7 @@ title: Using py_maze as a library
 summary: >-
   Every part of the game is a function or a class you can call. The grid it
   all passes around, a worked example, and the whole public surface tabled.
+toc: true
 ---
 
 Every part of the game is a function or a class that can be called from your

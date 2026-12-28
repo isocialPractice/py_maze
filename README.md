@@ -212,6 +212,7 @@ of it is a Markdown file that reads on GitHub just as well:
 | [How to play](docs/playing.md) | Keys, the status line, hints, the summary |
 | [Game modes](docs/modes.md) | The three ways to play, their options and their markers |
 | [Scripting py_maze](docs/scripting.md) | Quiet runs, JSON, pipes, status codes |
+| [Worked examples](docs/examples.md) | Three whole jobs, each runnable as written |
 | [Using py_maze as a library](docs/library.md) | The grid, a worked example, every public name |
 | [The save file format](docs/save-format.md) | The specification another tool writes to |
 | [Cheat sheet](docs/CHEATSHEET.md) | The lot, dense and scannable |

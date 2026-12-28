@@ -3,6 +3,7 @@ title: Game modes
 summary: >-
   The three ways a maze can be played, the options belonging to each one and
   the markers each one draws.
+toc: true
 ---
 
 A mode is the maze that is already there played differently: the same grid,

@@ -35,6 +35,14 @@ jobs:
       - name: Configure the Pages environment
         uses: actions/configure-pages@v5
 
+      # the site's search reads an index of the pages rather than calling
+      # anybody's search service, and this is what writes it. It is
+      # generated here rather than committed so that it cannot fall
+      # behind the pages it indexes; the script needs nothing outside the
+      # standard library, so there is no Python to install for it either
+      - name: Write the search index
+        run: python3 docs/_build/search_index.py
+
       - name: Build the site from docs/
         uses: actions/jekyll-build-pages@v1
         with:

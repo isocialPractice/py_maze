@@ -9,6 +9,7 @@ import copy
 import doctest
 import fnmatch
 import importlib
+import importlib.util
 import inspect
 import io
 import json
@@ -70,6 +71,10 @@ PAGES_WORKFLOW_PATH = os.path.join(PROJECT_ROOT, '.github', 'workflows',
 # states or does not
 SUITE_PATH = os.path.join(PROJECT_ROOT, 'test_py_maze.py')
 
+# the module the command line is built in, read as text where what is
+# wanted is the comment beside a definition rather than the value
+CLI_PATH = os.path.join(PROJECT_ROOT, 'py_maze', 'cli.py')
+
 # the documentation site, one page to a file. The README is the front door
 # now, so the prose these tests run against lives here rather than there
 DOCS_DIR = os.path.join(PROJECT_ROOT, 'docs')
@@ -83,10 +88,19 @@ OPTIONS_PATH = os.path.join(DOCS_DIR, 'options.md')
 PLAYING_PATH = os.path.join(DOCS_DIR, 'playing.md')
 SAVE_FORMAT_PATH = os.path.join(DOCS_DIR, 'save-format.md')
 SCRIPTING_PATH = os.path.join(DOCS_DIR, 'scripting.md')
+EXAMPLES_PATH = os.path.join(DOCS_DIR, 'examples.md')
 
 # what the site is built out of, beside the pages themselves
 DESIGN_LANGUAGE_PATH = os.path.join(PROJECT_ROOT, 'DESIGN_LANGUAGE.md')
 SITE_ASSETS_DIR = os.path.join(DOCS_DIR, 'assets')
+SITE_BUILD_DIR = os.path.join(DOCS_DIR, '_build')
+SITE_MAZES_DIR = os.path.join(SITE_ASSETS_DIR, 'mazes')
+
+# the build scripts site_build_module() has already imported. An anchor
+# is read one heading at a time and the pages carry a hundred of them,
+# so the script is read once rather than once a heading
+SITE_BUILD_MODULES = {}
+SITE_SCRIPT_PATH = os.path.join(SITE_ASSETS_DIR, 'js', 'site.js')
 SITE_CONFIG_PATH = os.path.join(DOCS_DIR, '_config.yml')
 SITE_CSS_PATH = os.path.join(SITE_ASSETS_DIR, 'css', 'site.css')
 SITE_LAYOUT_PATH = os.path.join(DOCS_DIR, '_layouts', 'default.html')
@@ -97,6 +111,21 @@ SITE_NAV_PATH = os.path.join(DOCS_DIR, '_data', 'nav.yml')
 # page of its own
 README_MAX_LINES = 300
 README_MAX_CHARACTERS = 30000
+
+# the length past which a page is given its own contents, standing
+# beside the text on a wide screen and folded above it on a narrow one.
+# A page is long when the side menu's single entry for it has stopped
+# being enough to find a section by, and 200 lines is where that falls:
+# the ten pages over it carry four sections apiece or more, and the
+# longest page under it is 130 lines with no heading in it at all
+SITE_TOC_MIN_LINES = 200
+
+# the most the generated search index may weigh. It is fetched on the
+# first key a reader presses, so its size is part of whether the search
+# answers at all, and indexing the prose under the headings rather than
+# the headings is what would break it: the pages are 192,793 bytes of
+# Markdown between them, and their titles, summaries and headings 9,642
+SITE_SEARCH_INDEX_MAX_BYTES = 65536
 
 # the Markdown documents in the repository root that are written by a
 # tool rather than by a person: the archive the completed-items roll
@@ -377,6 +406,87 @@ def fenced_lines(lines):
             opened_depth = depth
 
     return inside, opened_at
+
+
+def strip_fenced_blocks(document):
+    # a document with everything inside its fenced blocks taken out, so
+    # the commands and the mazes a page shows are not read as the prose
+    # around them. The lines stay, emptied, so a line of the result is
+    # still the line of the file it came from
+    #
+    # Args:
+    #     document: The whole of the file, as one string
+    #
+    # Returns:
+    #     str: The document, with every line of a fenced block blank
+
+    lines = document.splitlines()
+    inside = fenced_lines(lines)[0]
+
+    return '\n'.join('' if number in inside else line
+                      for number, line in enumerate(lines, start=1))
+
+
+def site_build_module(name):
+    # one of the scripts under docs/_build that write the site's
+    # generated files, imported from its path. They are not part of the
+    # package and cannot be imported by name, and what they do is read
+    # here rather than written out a second time: the anchor a heading
+    # answers to is defined in exactly one place, and both the link
+    # check and the search results are built from it
+    #
+    # Args:
+    #     name: The script's file name, without the .py
+    #
+    # Returns:
+    #     module: The imported module
+
+    if name in SITE_BUILD_MODULES:
+        return SITE_BUILD_MODULES[name]
+
+    path = os.path.join(SITE_BUILD_DIR, '%s.py' % name)
+    if not os.path.isfile(path):
+        raise AssertionError('docs/_build/%s.py is missing, and the site '
+                             'is built from it' % name)
+
+    spec = importlib.util.spec_from_file_location('site_build_%s' % name,
+                                                  path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    SITE_BUILD_MODULES[name] = module
+
+    return module
+
+
+def site_build_scripts():
+    # every script under docs/_build as a file to read, the way
+    # package_modules() reads the package
+    #
+    # Returns:
+    #     list: Their names relative to the repository root, written
+    #     with forward slashes whatever the platform, in sorted order
+
+    if not os.path.isdir(SITE_BUILD_DIR):
+        return []
+
+    return sorted('docs/_build/%s' % name
+                  for name in os.listdir(SITE_BUILD_DIR)
+                  if name.endswith('.py'))
+
+
+def heading_anchor(heading):
+    # the anchor a heading answers to on the built site, as the script
+    # that writes the search index reads one. The reading itself is
+    # documented there, and defined only there
+    #
+    # Args:
+    #     heading: The heading's text as the page writes it, without the
+    #         # marks in front of it
+    #
+    # Returns:
+    #     str: The anchor, without the # in front of it
+
+    return site_build_module('search_index').heading_anchor(heading)
 
 
 def doubled_blank_lines(lines):
@@ -12787,9 +12897,24 @@ class TestCarvingSectionExamples(MainRunner, unittest.TestCase):
                             '%s has no %s section'
                             % (os.path.basename(path), heading))
 
+        # the picture is a fenced block on most of the pages and a
+        # <pre> inside a folded block on the two the site draws as
+        # pictures instead, so both forms are read. What is held to
+        # either way is that the maze stands under the command's own
+        # **Output:** label rather than somewhere further down the page
+        at = page.find('```bash\n%s\n```' % command, start)
+        self.assertNotEqual(at, -1,
+                            '%s shows no %s command'
+                            % (os.path.basename(path), command))
+
+        labelled = page.find('**Output:**', at)
+        self.assertNotEqual(labelled, -1,
+                            '%s labels no output for %s'
+                            % (os.path.basename(path), command))
+
         drawn = re.search(
-            r'```bash\n%s\n```\n\n\*\*Output:\*\*\n\n```\nstart\n(.*?)end\n```'
-            % re.escape(command), page[start:], re.DOTALL)
+            r'(?:```\n|<pre><code>)start\n(.*?)end\n(?:```|</code></pre>)',
+            page[labelled:], re.DOTALL)
         self.assertIsNotNone(drawn,
                              '%s shows no output for %s'
                              % (os.path.basename(path), command))
@@ -13203,11 +13328,8 @@ class TestDocumentationSite(unittest.TestCase):
     PAGES = ('index.md', 'QUICKSTART.md', 'CHEATSHEET.md', 'installation.md',
              'options.md', 'generating.md', 'saving.md', 'solving.md',
              'analysis.md', 'playing.md', 'modes.md', 'scripting.md',
-             'library.md', 'save-format.md', 'how-it-works.md',
-             'development.md')
-
-    def config(self):
-        return read_project_file(SITE_CONFIG_PATH)
+             'examples.md', 'library.md', 'save-format.md',
+             'how-it-works.md', 'development.md')
 
     def nav(self):
         return read_project_file(SITE_NAV_PATH)
@@ -13337,15 +13459,12 @@ class TestDocumentationSite(unittest.TestCase):
             'the two Features lists have drifted apart')
 
     def test_the_readme_links_the_site_itself(self):
+        # which address that is, and whether the three files naming it
+        # agree, is TestTheSiteUrlIsRecordedOnce's; what is read here is
+        # that the README links the site at all
         readme = read_project_file(README_PATH)
 
-        # GitHub publishes at <owner>.github.io with the owner folded to
-        # lower case, and a project site is served from /<repo>/
-        self.assertIn('https://isocialpractice.github.io/py_maze/', readme)
-
-    def test_the_site_is_built_for_the_path_a_project_site_is_served_from(
-            self):
-        self.assertIn('baseurl: /py_maze', self.config())
+        self.assertRegex(readme, r'\]\(https://\S+\.github\.io/')
 
     def test_the_layout_builds_its_links_from_that_base(self):
         # a bare absolute path resolves to the owner's root rather than the
@@ -13355,8 +13474,11 @@ class TestDocumentationSite(unittest.TestCase):
 
         # srcset is read too: a picture picks the mark it draws out of
         # that attribute rather than out of src, so a link written there
-        # misses the base URL exactly as one written in an href would
-        written = re.findall(r'(?:href|src|srcset)="([^"]+)"', layout)
+        # misses the base URL exactly as one written in an href would.
+        # So is data-index, which is the address the script fetches the
+        # search index from and is a link in everything but the name
+        written = re.findall(
+            r'(?:href|src|srcset|data-index)="([^"]+)"', layout)
         self.assertTrue(written, 'the layout writes no links')
 
         for link in written:
@@ -13465,6 +13587,1276 @@ class TestDocumentationSite(unittest.TestCase):
             r'<link rel="icon"[^>]*\'/assets/favicon\.svg\'[^>]*>')
         self.assertNotIn('data:image/svg+xml', layout,
                          'the tab icon is drawn inline as well as in a file')
+
+
+class TestOptionsPageTablesEveryOption(unittest.TestCase):
+    # the table docs/options.md opens with is the only place a reader is
+    # told an option exists, and build_parser() is what decides whether
+    # it does. The two are held against each other here, the way the
+    # library page's tables are held against __all__, so an option added
+    # to the parser and left off the page fails a test rather than
+    # shipping with nothing saying it is there
+
+    def tabled(self):
+        # the options table at the head of the page
+        #
+        # Returns:
+        #     dict: The long form each row names, against the short form
+        #     in the column beside it, which is '' for a row that leaves
+        #     that column empty
+
+        lines = read_project_file(OPTIONS_PATH).splitlines()
+        heading = '| Option | Short | Default | Description |'
+        self.assertIn(heading, lines, 'docs/options.md tables no options')
+
+        rows = {}
+        for line in lines[lines.index(heading) + 2:]:
+            if not line.startswith('|'):
+                break
+            cells = [cell.strip() for cell in line.strip('|').split('|')]
+            rows[cells[0].strip('`')] = cells[1].strip('`')
+
+        self.assertTrue(rows, 'the options table has no rows')
+        return rows
+
+    def defined(self):
+        # every option the parser takes, read off the parser itself
+        #
+        # argparse keeps no public list of its actions, and format_help()
+        # is the same list wrapped for a terminal, so the private one is
+        # read rather than the help text re-parsed
+        #
+        # Returns:
+        #     dict: The long form of each option, against its short form,
+        #     which is '' for an option that has none
+
+        parser = py_maze.cli.build_parser()
+
+        options = {}
+        for action in parser._actions:
+            if not action.option_strings:
+                continue
+
+            long = [name for name in action.option_strings
+                    if name.startswith('--')]
+            short = [name for name in action.option_strings
+                     if not name.startswith('--')]
+            self.assertEqual(len(long), 1,
+                             '%s names no one long form'
+                             % (action.option_strings,))
+            options[long[0]] = short[0] if short else ''
+
+        self.assertTrue(options, 'the parser takes no options')
+        return options
+
+    def test_the_parser_takes_no_positional_argument(self):
+        # the table has a column for an option and none for an argument,
+        # so a positional added to the parser would be documented by
+        # nothing and skipped by defined() above
+        parser = py_maze.cli.build_parser()
+
+        positional = [action.dest for action in parser._actions
+                      if not action.option_strings]
+        self.assertEqual(positional, [],
+                         'py_maze takes an argument the options table has '
+                         'no column for')
+
+    def test_every_option_the_parser_defines_is_tabled(self):
+        tabled = self.tabled()
+
+        for name in sorted(self.defined()):
+            with self.subTest(option=name):
+                self.assertIn(name, tabled,
+                              '%s is an option py_maze takes and the page '
+                              'does not table it' % name)
+
+    def test_every_option_it_tables_is_one_the_parser_defines(self):
+        defined = self.defined()
+
+        for name in sorted(self.tabled()):
+            with self.subTest(option=name):
+                self.assertIn(name, defined,
+                              '%s is tabled on the page and py_maze does '
+                              'not take it' % name)
+
+    def test_every_short_form_it_tables_is_the_one_the_parser_takes(self):
+        # a row naming the wrong letter reads as an option that is there
+        # and answers nothing a reader types
+        defined = self.defined()
+
+        for name, short in sorted(self.tabled().items()):
+            if name not in defined:
+                continue
+            with self.subTest(option=name):
+                self.assertEqual(short, defined[name],
+                                 'the page gives %s the short form %r and '
+                                 'py_maze takes %r'
+                                 % (name, short, defined[name]))
+
+
+class TestStatusCodesAreTabled(unittest.TestCase):
+    # a status code is the one thing a script reads instead of the
+    # message, so the codes py_maze.cli exports and the codes
+    # docs/scripting.md tables have to be the same list, said the same
+    # way. Both sides are read off the files: the comment beside a
+    # definition is the wording, and the table is held to it
+
+    def exported(self):
+        # Returns:
+        #     list: The EXIT_ names py_maze.cli exports, sorted
+
+        names = sorted(name for name in py_maze.cli.__all__
+                       if name.startswith('EXIT_'))
+        self.assertTrue(names, 'py_maze.cli exports no status codes')
+        return names
+
+    def stated(self):
+        # what the module says each code means, read from the comment
+        # beside the definition rather than from a list written here
+        #
+        # Returns:
+        #     dict: The name of each code, against the sentence beside it
+
+        source = read_project_file(CLI_PATH)
+
+        return {name: comment.strip() for name, comment
+                in re.findall(r'^(EXIT_\w+) = \d+\s+# (.+)$', source,
+                              re.MULTILINE)}
+
+    def tabled(self):
+        # the status-code table on the scripting page
+        #
+        # Returns:
+        #     dict: The code each row gives, against what it says happened
+
+        lines = read_project_file(SCRIPTING_PATH).splitlines()
+        heading = '| Code | What happened |'
+        self.assertIn(heading, lines,
+                      'docs/scripting.md tables no status codes')
+
+        rows = {}
+        for line in lines[lines.index(heading) + 2:]:
+            if not line.startswith('|'):
+                break
+            cells = [cell.strip() for cell in line.strip('|').split('|')]
+            rows[int(cells[0].strip('`'))] = cells[1]
+
+        self.assertTrue(rows, 'the status-code table has no rows')
+        return rows
+
+    def test_every_code_it_exports_is_stated_where_it_is_defined(self):
+        stated = self.stated()
+
+        for name in self.exported():
+            with self.subTest(code=name):
+                self.assertIn(name, stated,
+                              '%s is defined with no comment saying what '
+                              'it means' % name)
+
+    def test_every_code_it_exports_is_tabled_on_the_scripting_page(self):
+        tabled = self.tabled()
+
+        for name in self.exported():
+            number = getattr(py_maze.cli, name)
+            with self.subTest(code=name):
+                self.assertIn(number, tabled,
+                              '%s exits %d and docs/scripting.md tables no '
+                              'such code' % (name, number))
+
+    def test_every_code_it_tables_is_one_the_module_exports(self):
+        numbers = {getattr(py_maze.cli, name) for name in self.exported()}
+
+        for number in sorted(self.tabled()):
+            with self.subTest(code=number):
+                self.assertIn(number, numbers,
+                              'docs/scripting.md tables %d, which py_maze '
+                              'never exits with' % number)
+
+    def test_the_table_says_what_the_module_says(self):
+        # the same sentence in both places, so a code whose meaning is
+        # corrected in one is corrected in the other rather than the two
+        # drifting into saying different things about one number
+        stated, tabled = self.stated(), self.tabled()
+
+        for name in self.exported():
+            number = getattr(py_maze.cli, name)
+            with self.subTest(code=name):
+                self.assertEqual(tabled.get(number), stated.get(name),
+                                 '%s is tabled as %r and defined as %r'
+                                 % (name, tabled.get(number),
+                                    stated.get(name)))
+
+
+class TestEveryLinkOnTheSiteLands(unittest.TestCase):
+    # a link between two pages of the site is written once and read by
+    # everyone, and nothing about the build reports one that lands
+    # nowhere: Jekyll rewrites a .md target to the .html it wrote and
+    # says nothing about a target it never wrote, and an anchor is never
+    # looked at by anything at all. So both are read here, before a
+    # reader finds them
+
+    def pages(self):
+        # Returns:
+        #     list: Every published page, in a settled order
+
+        return sorted(published_pages())
+
+    def body(self, name):
+        # one page with its fenced blocks taken out, so the commands and
+        # the mazes a page shows are not read as links to check
+        #
+        # Args:
+        #     name: The page's file name, without the folder
+        #
+        # Returns:
+        #     str: What is left of the page
+
+        return strip_fenced_blocks(
+            read_project_file(os.path.join(DOCS_DIR, name)))
+
+    def anchors(self, name):
+        # every anchor the built page carries, which is one for each of
+        # its headings. The front matter title is drawn by the layout
+        # rather than by the Markdown, so it carries none
+        #
+        # Args:
+        #     name: The page's file name, without the folder
+        #
+        # Returns:
+        #     list: The anchors, in the order the headings are written
+
+        return [heading_anchor(heading) for heading
+                in re.findall(r'^#{1,6}\s+(.+?)\s*$', self.body(name),
+                              re.MULTILINE)]
+
+    def links(self, name):
+        # every link off one page that is not to another site: the ones
+        # written as Markdown and the ones written as a raw href, both
+        # of which the build leaves pointing wherever they were aimed
+        #
+        # Args:
+        #     name: The page's file name, without the folder
+        #
+        # Returns:
+        #     list: The targets, each as it is written on the page
+
+        body = self.body(name)
+        written = (re.findall(r'\]\(([^)\s]+)\)', body)
+                   + re.findall(r'href="([^"]+)"', body))
+
+        return [target for target in written
+                if not target.startswith(('http://', 'https://', 'mailto:'))]
+
+    def test_the_pages_carry_links_to_read(self):
+        # a walk that found nothing would pass everything below it in
+        # silence, which is the shape of a check that has stopped
+        # reading rather than one with nothing to report
+        found = sum(len(self.links(name)) for name in self.pages())
+
+        self.assertGreater(found, len(self.pages()),
+                           'the site is a set of pages that link to '
+                           'nothing, or these are not being read')
+
+    def test_every_internal_link_names_a_page_the_site_builds(self):
+        # the build writes one .html for each .md under docs/, so a
+        # target naming anything else is a 404 whichever way it is
+        # written: .md as the pages link each other, or .html as a
+        # couple of them do
+        missing = []
+        for name in self.pages():
+            for target in self.links(name):
+                page = target.split('#', 1)[0]
+                if not page:
+                    continue
+
+                source = (page[:-len('.html')] + '.md'
+                          if page.endswith('.html') else page)
+                if not os.path.isfile(os.path.join(DOCS_DIR, source)):
+                    missing.append('docs/%s links %s' % (name, target))
+
+        self.assertEqual(missing, [],
+                         'each of these names a page the site does not '
+                         'build')
+
+    def test_no_page_gives_two_headings_the_same_anchor(self):
+        # two headings reading the same way are one anchor each on the
+        # page and one anchor between them in a link, and which of the
+        # two a link reaches is then the build's choice rather than the
+        # writer's
+        doubled = []
+        for name in self.pages():
+            anchors = self.anchors(name)
+            doubled += ['docs/%s: #%s' % (name, anchor) for anchor
+                        in sorted(set(anchors)) if anchors.count(anchor) > 1]
+
+        self.assertEqual(doubled, [],
+                         'each of these is an anchor two headings of one '
+                         'page both answer to')
+
+    def test_every_anchor_names_a_heading_on_the_page_it_points_at(self):
+        # the one kind of broken link a reader is left on the right page
+        # for: the browser finds no such anchor, stays at the top, and
+        # says nothing, so the paragraph the link was written for is the
+        # one thing they do not reach
+        astray = []
+        for name in self.pages():
+            for target in self.links(name):
+                page, _, anchor = target.partition('#')
+                if not anchor:
+                    continue
+
+                source = page or name
+                if source.endswith('.html'):
+                    source = source[:-len('.html')] + '.md'
+                if not os.path.isfile(os.path.join(DOCS_DIR, source)):
+                    # the check above names it, and reading a page that
+                    # is not there would fail here as an error instead
+                    continue
+
+                if anchor not in self.anchors(source):
+                    astray.append('docs/%s links %s' % (name, target))
+
+        self.assertEqual(astray, [],
+                         'each of these names an anchor its page carries '
+                         'no heading for')
+
+
+class TestHeadingAnchorReading(unittest.TestCase):
+    # heading_anchor() is the one piece of the site's build this suite
+    # has to do itself: the anchor a link points at is written by
+    # kramdown's GFM parser, out of the heading's raw text, and the
+    # check above is worth nothing if it reads a heading differently
+    # from the build. Each of these is a shape the site's own pages
+    # carry
+
+    def test_a_plain_heading_is_its_words_in_lower_case(self):
+        self.assertEqual(heading_anchor('Drawing Styles'), 'drawing-styles')
+
+    def test_the_backticks_around_a_name_come_off(self):
+        # the GFM parser reads the raw text of the heading, backticks
+        # and all, and drops every character it does not keep
+        self.assertEqual(heading_anchor('`cells` and `open`'),
+                         'cells-and-open')
+
+    def test_an_underscore_inside_a_name_stays(self):
+        # the one place the two kramdown parsers disagree: the GFM
+        # parser keeps it, which is also what GitHub's own rendering
+        # does, so docs/analysis.md#dead_ends reads the same in both
+        self.assertEqual(heading_anchor('`dead_ends`'), 'dead_ends')
+        self.assertEqual(heading_anchor('Writing a File py_maze Will Load'),
+                         'writing-a-file-py_maze-will-load')
+
+    def test_punctuation_is_dropped_rather_than_hyphenated(self):
+        self.assertEqual(heading_anchor("What a named pair costs?"),
+                         'what-a-named-pair-costs')
+
+    def test_a_run_of_spaces_is_a_run_of_hyphens(self):
+        # whitespace is replaced one character at a time rather than
+        # collapsed, so a heading written with two spaces answers to an
+        # anchor with two hyphens and the check above says so
+        self.assertEqual(heading_anchor('Two  spaces'), 'two--spaces')
+
+
+class TestTheSiteUrlIsRecordedOnce(unittest.TestCase):
+    # the site's address is written in three files - the build reads it
+    # out of docs/_config.yml, the manifest publishes it to PyPI as the
+    # Documentation URL, and the README links a reader to it - and
+    # nothing is downstream of anything else, so the three can disagree
+    # without any of them being wrong on its own. docs/_config.yml is
+    # the record, being the one of the three the site is actually built
+    # from, and the other two are read against it here. The suite is not
+    # a fourth copy: it derives the address rather than writing it out
+
+    def config(self):
+        return read_project_file(SITE_CONFIG_PATH)
+
+    def setting(self, name):
+        # one top-level setting of the site's configuration
+        #
+        # Args:
+        #     name: The key, as the file writes it
+        #
+        # Returns:
+        #     str: Its value, stripped
+
+        found = re.search(r'^%s:\s*(\S+)\s*$' % re.escape(name),
+                          self.config(), re.MULTILINE)
+        self.assertIsNotNone(found,
+                             'docs/_config.yml sets no %s' % name)
+        return found.group(1)
+
+    def site_url(self):
+        # the address the site is served at, as the build joins it
+        #
+        # Returns:
+        #     str: The URL, ending in a slash the way a folder does
+
+        return '%s%s/' % (self.setting('url').rstrip('/'),
+                          self.setting('baseurl').rstrip('/'))
+
+    def test_the_base_path_is_the_repository_the_site_is_built_from(self):
+        # a project site is served from /<repo-name>/, so the base path
+        # is not a choice: it follows the repository, and a rename that
+        # left it behind would take every link on the site with it
+        owner, _, repository = self.setting('repository').partition('/')
+
+        self.assertTrue(owner, 'docs/_config.yml names no owner')
+        self.assertEqual(self.setting('baseurl'), '/%s' % repository)
+
+    def test_the_address_is_the_one_a_project_site_is_served_at(self):
+        # GitHub publishes at <owner>.github.io, with the owner folded
+        # to lower case, and a project site under the repository's name
+        owner, _, repository = self.setting('repository').partition('/')
+
+        self.assertEqual(
+            self.site_url(),
+            'https://%s.github.io/%s/' % (owner.lower(), repository))
+
+    def test_the_manifest_publishes_the_address_the_site_is_built_at(self):
+        # the Documentation URL is what PyPI sends a reader to, and a
+        # stale one sends them to a 404 that nothing in this repository
+        # would ever report
+        manifest = read_project_file(MANIFEST_PATH)
+
+        found = re.search(r'^Documentation = "([^"]+)"$', manifest,
+                          re.MULTILINE)
+        self.assertIsNotNone(found,
+                             'the manifest publishes no Documentation URL')
+        self.assertEqual(found.group(1), self.site_url())
+
+    def test_the_readme_links_the_address_the_site_is_built_at(self):
+        # the README is read on GitHub rather than on the site, so its
+        # link is the one way in from the repository
+        self.assertIn(self.site_url(), read_project_file(README_PATH),
+                      'the README links no reader to the site at the '
+                      'address the site is built at')
+
+
+class TestTheContentsPanelIsOnTheLongerPages(unittest.TestCase):
+    # a long page's sections are reachable from the side menu only as
+    # the one entry naming the page, so past a certain length a reader
+    # has nothing to find a section by but scrolling. The pages that get
+    # their own contents say so in their front matter, which is read
+    # against their length here: a page that grows past the length and
+    # does not declare one fails rather than quietly going without
+
+    def pages(self):
+        # Returns:
+        #     list: Every published page, in a settled order
+
+        return sorted(published_pages())
+
+    def declares_contents(self, name):
+        # whether a page asks the layout for its own contents
+        #
+        # Args:
+        #     name: The page's file name, without the folder
+        #
+        # Returns:
+        #     bool: What its front matter says
+
+        page = read_project_file(os.path.join(DOCS_DIR, name))
+
+        return re.search(r'^toc:\s*true\s*$', page.split('---\n', 2)[1],
+                         re.MULTILINE) is not None
+
+    def length(self, name):
+        # Returns:
+        #     int: How many lines the page is written in
+
+        return len(read_project_file(
+            os.path.join(DOCS_DIR, name)).splitlines())
+
+    def sections(self, name):
+        # Returns:
+        #     list: The page's own level 2 headings, which are what the
+        #     panel is built out of
+
+        body = strip_fenced_blocks(
+            read_project_file(os.path.join(DOCS_DIR, name)))
+
+        return re.findall(r'^##\s+(.+?)\s*$', body, re.MULTILINE)
+
+    def test_every_page_past_the_length_declares_its_own_contents(self):
+        missing = [name for name in self.pages()
+                   if self.length(name) > SITE_TOC_MIN_LINES
+                   and not self.declares_contents(name)]
+
+        self.assertEqual(missing, [],
+                         'each of these is over %d lines and asks for no '
+                         'contents of its own' % SITE_TOC_MIN_LINES)
+
+    def test_no_page_under_the_length_declares_one(self):
+        # the other way round, so the declaration stays a reading of the
+        # page rather than a habit: a short page with a panel beside it
+        # has a panel longer than the page it indexes
+        early = [name for name in self.pages()
+                 if self.length(name) <= SITE_TOC_MIN_LINES
+                 and self.declares_contents(name)]
+
+        self.assertEqual(early, [],
+                         'each of these is %d lines or fewer and asks for '
+                         'contents of its own' % SITE_TOC_MIN_LINES)
+
+    def test_every_page_that_declares_one_has_sections_to_list(self):
+        # the script builds the panel out of the page's own level 2
+        # headings and leaves it unbuilt where there are fewer than two
+        # of them, so a page declaring one and carrying none would get
+        # nothing and say nothing
+        bare = [name for name in self.pages()
+                if self.declares_contents(name)
+                and len(self.sections(name)) < 2]
+
+        self.assertEqual(bare, [],
+                         'each of these asks for contents of its own and '
+                         'has fewer than two sections to put in it')
+
+    def test_some_page_declares_one(self):
+        # a declaration nothing carries would pass both checks above in
+        # silence, the site having quietly stopped offering the panel
+        declaring = [name for name in self.pages()
+                     if self.declares_contents(name)]
+
+        self.assertTrue(declaring, 'no page of the site carries contents '
+                                   'of its own')
+
+    def test_the_layout_marks_the_pages_that_declare_one(self):
+        # the front matter is read by the layout and the layout alone;
+        # the script is handed a class rather than the page's own setting
+        layout = read_project_file(SITE_LAYOUT_PATH)
+
+        self.assertIn('{% if page.toc %} wants-toc{% endif %}', layout,
+                      'the layout passes no page its own contents setting')
+
+
+class TestTheSearchIndexIsBuiltFromThePages(unittest.TestCase):
+    # the search reads an index of the pages rather than calling anybody
+    # else's search service, which is what keeps the site's promise of no
+    # dependency. The index is written at build time by
+    # docs/_build/search_index.py, so what is read here is that the
+    # script and the pages say the same thing, and that what it writes
+    # stays small enough to be fetched on the first key a reader presses
+
+    def script(self):
+        return site_build_module('search_index')
+
+    def index(self):
+        # Returns:
+        #     list: The index the script makes of the real pages
+
+        return self.script().build_index(DOCS_DIR)
+
+    def entry(self, name):
+        # Returns:
+        #     dict: One page's entry
+
+        for entry in self.index():
+            if entry['url'] == '%s.html' % name[:-len('.md')]:
+                return entry
+
+        self.fail('the index carries no entry for docs/%s' % name)
+
+    def front_matter(self, name):
+        # Returns:
+        #     dict: The page's front matter, as the script reads it
+
+        return self.script().read_front_matter(read_project_file(
+            os.path.join(DOCS_DIR, name)))
+
+    def headings(self, name):
+        # the page's own level 2 and 3 headings, read with this file's
+        # own fence reading rather than the script's. The script's is
+        # deliberately the simpler of the two, so this is where the two
+        # are held to the same answer: a page that puts a fence
+        # somewhere the script reads wrongly fails here
+        #
+        # Args:
+        #     name: The page's file name, without the folder
+        #
+        # Returns:
+        #     list: The headings, in the order the page writes them
+
+        body = strip_fenced_blocks(
+            read_project_file(os.path.join(DOCS_DIR, name)))
+
+        return [re.sub('`', '', text) for level, text
+                in re.findall(r'^(#{1,6})\s+(.+?)\s*$', body, re.MULTILINE)
+                if len(level) in self.script().INDEXED_LEVELS]
+
+    def test_the_script_the_build_runs_is_there(self):
+        self.assertTrue(
+            os.path.isfile(os.path.join(SITE_BUILD_DIR, 'search_index.py')),
+            'docs/_build/search_index.py is missing, and the Pages '
+            'workflow runs it')
+
+    def test_it_carries_one_entry_for_each_published_page(self):
+        self.assertEqual(
+            sorted(entry['url'] for entry in self.index()),
+            sorted('%s.html' % name[:-len('.md')]
+                   for name in published_pages()))
+
+    def test_every_entry_names_the_page_by_its_own_title(self):
+        # the result a reader is shown is the page's title, and a page
+        # indexed under its file name is a page they do not recognise
+        for name in sorted(published_pages()):
+            with self.subTest(page=name):
+                self.assertEqual(self.entry(name)['title'],
+                                 self.front_matter(name)['title'])
+
+    def test_every_entry_carries_the_summary_the_page_carries(self):
+        for name in sorted(published_pages()):
+            with self.subTest(page=name):
+                self.assertEqual(self.entry(name)['summary'],
+                                 self.front_matter(name).get('summary', ''))
+
+    def test_every_entry_lists_the_sections_its_page_writes(self):
+        for name in sorted(published_pages()):
+            with self.subTest(page=name):
+                self.assertEqual(
+                    [section['text']
+                     for section in self.entry(name)['sections']],
+                    self.headings(name))
+
+    def test_every_section_it_lists_lands_on_the_page_it_names(self):
+        # the result links the page and the anchor together, so an
+        # anchor the page carries no heading for leaves a reader at the
+        # top of the page with nothing saying why
+        for name in sorted(published_pages()):
+            anchors = [heading_anchor(heading) for heading
+                       in re.findall(r'^#{1,6}\s+(.+?)\s*$',
+                                     strip_fenced_blocks(read_project_file(
+                                         os.path.join(DOCS_DIR, name))),
+                                     re.MULTILINE)]
+            for section in self.entry(name)['sections']:
+                with self.subTest(page=name, section=section['text']):
+                    self.assertIn(section['anchor'], anchors)
+
+    def test_no_page_is_indexed_with_nothing_to_find_it_by(self):
+        # a page with no summary and no section of its own is findable
+        # by its title alone, which is already in the side menu
+        for entry in self.index():
+            with self.subTest(page=entry['url']):
+                self.assertTrue(entry['summary'] or entry['sections'],
+                                '%s is indexed by its title alone'
+                                % entry['url'])
+
+    def test_what_it_writes_is_small_enough_to_fetch_on_a_keypress(self):
+        # the index is read on the first thing a reader types, so its
+        # size is part of whether the search answers at all. Indexing
+        # the prose under the headings rather than the headings is what
+        # would break this: the pages are 180KB of Markdown between
+        # them, and the headings and summaries are under 10KB
+        folder = tempfile.mkdtemp()
+        try:
+            written = os.path.join(folder, 'search-index.json')
+            # it reports what it wrote, which belongs in the workflow's
+            # log rather than in the middle of a test run
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.script().main(['--docs', DOCS_DIR, '--out', written])
+
+            self.assertLessEqual(os.path.getsize(written),
+                                 SITE_SEARCH_INDEX_MAX_BYTES)
+            with open(written, encoding='utf-8') as handle:
+                self.assertEqual(json.load(handle), self.index())
+        finally:
+            shutil.rmtree(folder)
+
+    def test_the_workflow_writes_it_before_it_builds_the_pages(self):
+        # Jekyll copies the index out of docs/ as a static file, so a
+        # step that ran after the build would write it into a folder
+        # nothing publishes
+        workflow = read_project_file(PAGES_WORKFLOW_PATH)
+
+        self.assertIn('docs/_build/search_index.py', workflow,
+                      'the Pages workflow never writes the search index')
+        self.assertLess(workflow.index('docs/_build/search_index.py'),
+                        workflow.index('actions/jekyll-build-pages'),
+                        'the search index is written after the build that '
+                        'would have published it')
+
+    def test_the_layout_points_the_script_at_it_through_the_base_url(self):
+        # the index sits at the site's root, and a project site's root is
+        # /<repo>/ rather than the host's
+        layout = read_project_file(SITE_LAYOUT_PATH)
+
+        self.assertRegex(
+            layout,
+            r"data-index=\"\{\{ '/search-index\.json' \| relative_url \}\}\"")
+
+    def test_the_repository_carries_no_copy_of_it(self):
+        # a committed index is a copy that falls behind the pages, and
+        # the whole reason it is generated at build time is that nothing
+        # would report the drift
+        self.assertTrue(gitignore_ignores('docs/search-index.json'),
+                        '.gitignore no longer leaves the generated search '
+                        'index out of the repository')
+
+
+class TestTheSiteScript(unittest.TestCase):
+    # docs/assets/js/site.js is the one script the site runs, and its
+    # own first comment is the promise it is held to: nothing in it is
+    # needed to read a page. Four of the things it does add a control,
+    # and a control the stylesheet does not dress is a control drawn in
+    # the browser's own default against the site's ink
+
+    def script(self):
+        return read_project_file(SITE_SCRIPT_PATH)
+
+    def stylesheet(self):
+        return read_project_file(SITE_CSS_PATH)
+
+    def test_the_script_is_where_the_layout_loads_it_from(self):
+        self.assertTrue(os.path.isfile(SITE_SCRIPT_PATH),
+                        'docs/assets/js/site.js is missing')
+        self.assertIn("'/assets/js/site.js' | relative_url",
+                      read_project_file(SITE_LAYOUT_PATH))
+
+    def test_every_class_it_builds_is_one_the_stylesheet_dresses(self):
+        # a control the script appends and the stylesheet says nothing
+        # about is drawn as the browser draws a bare button or link, on
+        # a page whose every other value comes from DESIGN_LANGUAGE.md
+        script, stylesheet = self.script(), self.stylesheet()
+
+        for name in ('heading-link', 'page-toc', 'page-toc-summary',
+                     'page-toc-list', 'code-block', 'copy-button',
+                     'search-result', 'search-result-section'):
+            with self.subTest(control=name):
+                self.assertIn("'%s'" % name, script,
+                              'the script builds no %s' % name)
+                self.assertIn('.%s' % name, stylesheet,
+                              '.%s is built and never dressed' % name)
+
+    def test_every_class_the_layout_ships_is_dressed_and_reached(self):
+        # the search is the other way round from the four controls
+        # above: the field is in the page, hidden, and the script
+        # reveals it and reads it. A class the layout writes and the
+        # script never finds is a field nothing answers
+        script, stylesheet = self.script(), self.stylesheet()
+        layout = read_project_file(SITE_LAYOUT_PATH)
+
+        for name in ('search', 'search-label', 'search-input',
+                     'search-status', 'search-results'):
+            with self.subTest(control=name):
+                self.assertIn('class="%s"' % name, layout,
+                              'the layout ships no %s' % name)
+                self.assertIn('.%s' % name, stylesheet,
+                              '.%s is shipped and never dressed' % name)
+
+        for name in ('search-input', 'search-status', 'search-results'):
+            with self.subTest(control=name):
+                self.assertIn(".%s'" % name, script,
+                              'the script never reaches .%s' % name)
+
+    def test_the_heading_anchor_is_added_rather_than_shipped(self):
+        # the build gives every heading an id of its own, so the
+        # paragraph is linkable with the script left out; what the
+        # script adds is the way to see what the id is
+        script = self.script()
+
+        self.assertIn("querySelectorAll('h2[id], h3[id], h4[id]')", script)
+        self.assertNotIn('heading-link',
+                         read_project_file(SITE_LAYOUT_PATH),
+                         'the layout ships an anchor the script also adds')
+
+    def test_it_anchors_every_heading_level_the_pages_write(self):
+        # the anchor is added to the levels the script names, and a page
+        # written a level deeper than any of them would carry a heading
+        # with an id and no way for a reader to find out what it is. The
+        # pages write level 2 and level 3; level 4 is named ahead of
+        # being used, and this is what reports a fifth
+        script = self.script()
+
+        anchored = {int(level) for level
+                    in re.findall(r"h(\d)\[id\]", script)}
+        self.assertTrue(anchored, 'the script anchors no heading')
+
+        for name in sorted(published_pages()):
+            body = strip_fenced_blocks(
+                read_project_file(os.path.join(DOCS_DIR, name)))
+            for level, heading in re.findall(r'^(#{2,6})\s+(.+?)\s*$',
+                                             body, re.MULTILINE):
+                with self.subTest(page=name, heading=heading):
+                    self.assertIn(len(level), anchored,
+                                  'docs/%s writes a level %d heading and '
+                                  'the script anchors no such level'
+                                  % (name, len(level)))
+
+    def test_the_contents_panel_is_built_from_the_pages_own_sections(self):
+        # level 2 headings and no deeper: a panel listing every
+        # subheading of a long page is a second page beside the first
+        script = self.script()
+
+        self.assertIn('wants-toc', script,
+                      'the script builds the panel for every page rather '
+                      'than the ones the layout marked')
+        self.assertIn("querySelectorAll('h2[id]')", script)
+
+    def test_the_panel_folds_at_the_width_the_stylesheet_moves_it(self):
+        # the script opens the panel where it stands beside the text and
+        # folds it where it sits above it, and the stylesheet is what
+        # puts it in either place. Two widths that drift apart leave the
+        # panel folded shut in the column it was given, or open and
+        # unfoldable above the text
+        found = re.search(r"WIDE_SCREEN = '\(min-width: (\d+px)\)'",
+                          self.script())
+        self.assertIsNotNone(found,
+                             'the script names no width for the panel')
+
+        self.assertIn('@media (min-width: %s)' % found.group(1),
+                      self.stylesheet(),
+                      'the stylesheet moves the panel at no width, or at '
+                      'another one than the script folds it at')
+
+    def test_the_copy_control_reads_the_block_it_was_built_for(self):
+        # the text copied is the block's own, so a page showing a maze
+        # copies the maze and a page showing a command copies the
+        # command, rather than both copying whatever was found first
+        script = self.script()
+
+        self.assertIn("querySelectorAll('pre')", script)
+        self.assertIn('block.textContent', script)
+
+    def test_the_search_field_ships_hidden_and_the_script_reveals_it(self):
+        # with no script there is no index to read, so a field that took
+        # a query and answered nothing would be worse than no field
+        self.assertIn('class="search" role="search" hidden',
+                      read_project_file(SITE_LAYOUT_PATH))
+        self.assertIn('search.hidden = false', self.script())
+
+    def test_the_search_reads_the_index_this_site_publishes(self):
+        # the promise is no dependency and no call to anybody else's
+        # server, so the one address it fetches is the one the layout
+        # wrote out of the site's own base URL
+        script = self.script()
+
+        self.assertIn("search.getAttribute('data-index')", script)
+        for elsewhere in ('http://', 'https://'):
+            self.assertNotIn(elsewhere, script,
+                             'the script reaches a second server')
+
+
+class TestWorkedExamples(MainRunner, unittest.TestCase):
+    # docs/examples.md is three whole jobs rather than three options,
+    # and it says every one of them is run here as it is written. That
+    # claim is the reason to trust a page a reader is about to type out,
+    # so the scripts on it are executed rather than read: the maze goes
+    # through the pipeline the page shows, the drawn picture is drawn by
+    # the page's own script, and the document is the page's own bytes
+
+    # the sections the class runs, one example apiece, so a fourth
+    # example added to the page and run by nothing is reported rather
+    # than trusted on the page's word
+    EXAMPLES = ('## A Maze Piped Through Another Tool',
+                '## A Maze Drawn by a Script and Played by py_maze',
+                '## A Maze Read Out of a Document')
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+
+    def page(self):
+        self.assertTrue(os.path.isfile(EXAMPLES_PATH),
+                        'docs/examples.md is missing')
+
+        return read_project_file(EXAMPLES_PATH)
+
+    def section(self, heading):
+        # one example, from its heading to the next one
+        #
+        # Args:
+        #     heading: The level 2 heading, as the page writes it
+        #
+        # Returns:
+        #     str: The section, the heading included
+
+        page = self.page()
+        start = page.find(heading + '\n')
+        self.assertNotEqual(start, -1,
+                            'docs/examples.md has no %s section' % heading)
+
+        ended = page.find('\n## ', start + 1)
+
+        return page[start:] if ended == -1 else page[start:ended]
+
+    def fenced(self, section, pattern):
+        # the fenced block the page writes under a label
+        #
+        # Args:
+        #     section: The section to read
+        #     pattern: What the label looks like, as a pattern
+        #
+        # Returns:
+        #     str: The block, without the fences round it
+
+        found = re.search(r'%s\n\n```[a-z]*\n(.*?)```' % pattern, section,
+                          re.DOTALL)
+        self.assertIsNotNone(found,
+                             'the section shows no block under %s'
+                             % pattern)
+
+        return found.group(1)
+
+    def named_file(self, section, name):
+        # Returns:
+        #     str: What the page says is in the file of that name
+
+        return self.fenced(section, r'\*\*`%s`:\*\*' % re.escape(name))
+
+    def shown_output(self, section):
+        # Returns:
+        #     str: What the page says the example prints
+
+        return self.fenced(section, r'\*\*Output:\*\*')
+
+    def commands(self, section):
+        # Returns:
+        #     list: Every shell command the section shows, in order
+
+        found = re.findall(r'```bash\n(.*?)\n```', section, re.DOTALL)
+        self.assertTrue(found, 'the section shows no command')
+
+        return found
+
+    def arguments(self, command, among):
+        # the py_maze arguments of one of the page's commands, with the
+        # file it names rewritten to the one this run wrote
+        #
+        # Args:
+        #     command: The command line, as the page writes it
+        #     among: The files this run wrote, by the name the page
+        #         gives each
+        #
+        # Returns:
+        #     list: The arguments, ready for run_main
+
+        parts = [part.strip("'") for part in command.split()[3:]]
+
+        return [among.get(part, part) for part in parts]
+
+    def wrote(self, name, text):
+        # one of the page's files, on disk for this run
+        #
+        # Args:
+        #     name: The name the page gives it
+        #     text: What the page says is in it
+        #
+        # Returns:
+        #     str: The path it was written to
+
+        path = os.path.join(self.directory.name, name)
+        with open(path, 'w', encoding='utf-8', newline='\n') as handle:
+            handle.write(text)
+
+        return path
+
+    def ran(self, code, fed=''):
+        # one of the page's scripts, run as it is written
+        #
+        # Args:
+        #     code: The script, as the page shows it
+        #     fed: What it reads on standard input
+        #
+        # Returns:
+        #     str: What it printed
+
+        printed = io.StringIO()
+        with mock.patch.object(sys, 'stdin', io.StringIO(fed)), \
+                contextlib.redirect_stdout(printed):
+            exec(compile(code, EXAMPLES_PATH, 'exec'), {})
+
+        return printed.getvalue()
+
+    def test_every_example_the_page_shows_is_run_here(self):
+        # the page says every one of them is run by this suite, and an
+        # example added to the page and to no test leaves that sentence
+        # false about the one example a reader happened to pick
+        self.assertEqual(re.findall(r'(?m)^## .+$', self.page()),
+                         list(self.EXAMPLES))
+
+    def test_the_page_says_its_examples_are_run(self):
+        # the claim itself, which is what makes the page worth typing
+        # out. Without it the three tests below are checking prose
+        # nobody was promised anything about
+        self.assertIn('run by the test suite as it is written here',
+                      self.page())
+
+    def test_the_piped_example_prints_what_the_page_shows(self):
+        # the pipe is the one part that is not run as written: there is
+        # no shell here, so the two halves are run and joined the way a
+        # shell would join them
+        section = self.section(self.EXAMPLES[0])
+        command = self.commands(section)[0]
+        left, _, right = command.partition(' | ')
+
+        self.assertEqual(right, 'python report.py',
+                         'the page pipes into something other than the '
+                         'script it shows')
+
+        document, _ = self.run_main(left.split()[3:])
+
+        self.assertEqual(
+            self.ran(self.named_file(section, 'report.py'), document),
+            self.shown_output(section))
+
+    def test_the_drawn_example_draws_the_picture_the_page_shows(self):
+        # the script is run rather than read, so a page showing a
+        # picture its own script no longer draws fails here
+        section = self.section(self.EXAMPLES[1])
+
+        self.assertEqual(self.ran(self.named_file(section, 'draw.py')),
+                         self.named_file(section, 'comb.txt'))
+
+    def test_the_drawn_example_loads_as_the_page_shows(self):
+        # and then the picture the script drew is the picture py_maze is
+        # handed, rather than the one the page happens to show beside it
+        section = self.section(self.EXAMPLES[1])
+        drawn = self.ran(self.named_file(section, 'draw.py'))
+        argv = self.arguments(
+            self.commands(section)[1],
+            {'comb.txt': self.wrote('comb.txt', drawn)})
+
+        output, _ = self.run_main(argv)
+
+        self.assertEqual(output, self.shown_output(section))
+
+    def test_the_document_the_page_shows_is_a_document(self):
+        # a document shown with a comma out of place is a document a
+        # reader copies and py_maze turns down, and the run below would
+        # fail saying only that the file was not a maze
+        section = self.section(self.EXAMPLES[2])
+
+        json.loads(self.named_file(section, 'hand.json'))
+
+    def test_the_document_example_plays_as_the_page_shows(self):
+        section = self.section(self.EXAMPLES[2])
+        argv = self.arguments(
+            self.commands(section)[0],
+            {'hand.json': self.wrote('hand.json',
+                                     self.named_file(section, 'hand.json'))})
+
+        output, _ = self.run_main(argv)
+
+        self.assertEqual(output, self.shown_output(section))
+
+    def test_every_example_fixes_the_maze_it_shows(self):
+        # a maze that was not pinned draws differently on every run, so
+        # an example showing one is an example nobody can follow. The
+        # two loaded mazes are pinned by the file they read; the carved
+        # one is pinned by its seed
+        page = self.page()
+
+        for heading in self.EXAMPLES:
+            section = self.section(heading)
+            with self.subTest(example=heading):
+                self.assertTrue(
+                    any('--seed' in command or '--load' in command
+                        for command in self.commands(section)),
+                    'this example neither seeds a maze nor loads one')
+
+        self.assertIn('each fixes the maze with', page,
+                      'the page no longer says the output is reproducible')
+
+
+class TestTheMazePicturesAreDrawnFromThePage(MainRunner, unittest.TestCase):
+    # two of the styles docs/options.md shows are drawn as pictures
+    # rather than as characters, those two being made of the characters a
+    # browser reads worst. The pictures are generated and committed, so
+    # what is read here is the whole chain: the command on the page, the
+    # maze py_maze prints for it, and the file the repository carries
+
+    def tool(self):
+        return site_build_module('maze_images')
+
+    def page(self):
+        return read_project_file(OPTIONS_PATH)
+
+    def pictured(self):
+        # every maze the page shows as a picture, with the command whose
+        # output it draws. The page is what says which those are: the
+        # command above a figure is the one the figure draws, so there
+        # is no second list of them to keep in step
+        #
+        # Returns:
+        #     list: One (source, command, figure) for each, in the order
+        #     the page writes them
+
+        page = self.page()
+
+        found = []
+        for figure in re.finditer(r'<figure class="maze-figure">.*?</figure>',
+                                  page, re.DOTALL):
+            source = re.search(r'src="([^"]+)"', figure.group(0))
+            self.assertIsNotNone(source, 'a figure draws nothing')
+
+            commands = re.findall(r'```bash\n(.*?)\n```',
+                                  page[:figure.start()], re.DOTALL)
+            self.assertTrue(commands,
+                            'the figure drawing %s stands under no command'
+                            % source.group(1))
+
+            found.append((source.group(1), commands[-1], figure.group(0)))
+
+        self.assertTrue(found, 'the page shows no maze as a picture')
+        return found
+
+    def filled(self, picture):
+        # which cells of the maze a picture inks, read back out of the
+        # SVG rather than taken from what was drawn
+        #
+        # Args:
+        #     picture: The whole of the SVG document
+        #
+        # Returns:
+        #     set: The (x, y) cells any part of the drawing falls in
+        #
+        # Raises:
+        #     AssertionError: The picture draws nothing
+
+        cell = self.tool().CELL
+        rectangles = re.findall(r'M(\d+) (\d+)h(\d+)v(\d+)h-\d+z', picture)
+        self.assertTrue(rectangles, 'the picture draws nothing')
+
+        cells = set()
+        for left, top, width, height in rectangles:
+            left, top = int(left), int(top)
+            for x in range(left, left + int(width)):
+                for y in range(top, top + int(height)):
+                    cells.add((x // cell, y // cell))
+
+        return cells
+
+    def walls(self, command):
+        # Returns:
+        #     set: The (x, y) cells py_maze draws a wall in
+
+        output, _ = self.run_main(command.split()[3:])
+        rows = self.tool().read_picture(output)
+
+        return {(x, y) for y, row in enumerate(rows)
+                for x, character in enumerate(row) if character != ' '}
+
+    def test_the_tool_that_draws_them_is_there(self):
+        self.assertTrue(
+            os.path.isfile(os.path.join(SITE_BUILD_DIR, 'maze_images.py')),
+            'docs/_build/maze_images.py is missing, and the pictures the '
+            'site carries are generated by it')
+
+    def test_every_picture_is_what_the_tool_draws_from_its_command(self):
+        # the committed file against the file the tool writes now, so a
+        # page whose command changed and whose picture did not fails
+        # rather than showing a maze the command no longer prints
+        for source, command, _ in self.pictured():
+            with self.subTest(picture=source):
+                output, _ = self.run_main(command.split()[3:])
+                drawn = self.tool().draw(self.tool().read_picture(output))
+
+                self.assertEqual(
+                    read_project_file(os.path.join(DOCS_DIR, source)), drawn,
+                    '%s is not what %s draws now' % (source, command))
+
+    def test_every_picture_inks_the_walls_and_nothing_else(self):
+        # the comparison above would pass on two files that are wrong in
+        # the same way, the tool having written both. This is the
+        # independent reading: the drawing is taken apart again and held
+        # against the maze py_maze printed
+        for source, command, _ in self.pictured():
+            with self.subTest(picture=source):
+                self.assertEqual(
+                    self.filled(read_project_file(
+                        os.path.join(DOCS_DIR, source))),
+                    self.walls(command))
+
+    def test_every_picture_carries_the_text_a_reader_cannot_see(self):
+        # a picture is what a sighted reader is shown instead of the
+        # characters, so the alt text is the whole of what everybody
+        # else is shown
+        for source, _, figure in self.pictured():
+            with self.subTest(picture=source):
+                alt = re.search(r'alt="([^"]+)"', figure, re.DOTALL)
+                self.assertIsNotNone(alt, '%s carries no alt text' % source)
+                self.assertGreater(len(alt.group(1)), 40,
+                                   '%s is described in a few words' % source)
+                self.assertIn('<figcaption>', figure,
+                              '%s is shown with nothing saying why it is a '
+                              'picture' % source)
+
+    def test_the_characters_are_still_on_the_page_beside_each(self):
+        # the picture replaces the characters for a reader looking at
+        # them; it does not take them off the page. They stay folded
+        # under each one, which is what a screen reader reaches and what
+        # a reader copies
+        page = self.page()
+
+        folded = re.findall(
+            r'<details class="maze-text">\n<summary>(.*?)</summary>\n'
+            r'<pre><code>start\n(.*?)end\n</code></pre>\n</details>',
+            page, re.DOTALL)
+
+        self.assertEqual(len(folded), len(self.pictured()),
+                         'a picture on the page has no characters under it')
+        for summary, maze in folded:
+            with self.subTest(summary=summary):
+                self.assertTrue(summary.strip(), 'the fold says nothing')
+                self.assertTrue(maze.strip(), 'the fold holds no maze')
+
+    def test_the_style_whose_characters_read_well_is_not_pictured(self):
+        # the pictures are for the characters a browser reads badly, and
+        # the asterisk is not one of them: a picture of it would be a
+        # third rendering of something that already reads correctly
+        drawn = {command for _, command, _ in self.pictured()}
+
+        self.assertNotIn(
+            'python -m py_maze -d easy --seed 2024 -q --style ascii', drawn,
+            'the ascii style is shown as a picture, and its characters '
+            'read on a page as they do in a terminal')
+
+    def test_every_shape_the_tool_knows_is_a_wall_some_style_draws(self):
+        # a shape for a character no style draws is a shape nothing ever
+        # uses, and a wall character with no shape is a page that cannot
+        # be pictured - so the two lists are held together
+        walls = {style.wall for style in py_maze.STYLES.values()}
+
+        for character in sorted(self.tool().SHAPES):
+            with self.subTest(character='U+%04X' % ord(character)):
+                self.assertIn(character, walls,
+                              'no style draws its wall with this')
+
+    def test_it_refuses_a_character_it_knows_no_shape_for(self):
+        # a picture carrying a marker over the maze - a player, a
+        # pickup, a solution - would have the marker drawn as a wall,
+        # which is a picture of a maze that is not the maze
+        with self.assertRaises(ValueError) as caught:
+            self.tool().draw(['\u2588o\u2588'])
+
+        self.assertIn('U+006F', str(caught.exception))
+
+    def test_it_refuses_a_picture_with_no_maze_in_it(self):
+        with self.assertRaises(ValueError):
+            self.tool().draw(self.tool().read_picture('start\nend\n'))
+
+    def test_every_picture_the_site_carries_is_one_a_page_draws(self):
+        # a file left in the folder and drawn by nothing is a picture
+        # the site publishes and no reader ever sees
+        drawn = {os.path.basename(source)
+                 for source, _, _ in self.pictured()}
+
+        self.assertTrue(os.path.isdir(SITE_MAZES_DIR),
+                        'docs/assets/mazes is missing')
+        self.assertEqual(set(os.listdir(SITE_MAZES_DIR)), drawn)
+
+    def test_no_picture_is_drawn_in_a_colour_that_was_never_measured(self):
+        # the pictures are read on the light theme and the dark one out
+        # of one file, so their colour is the one thing about them that
+        # has to have been measured against both grounds
+        tabled = set(re.findall(r'`(#[0-9a-f]{6})`',
+                                read_project_file(DESIGN_LANGUAGE_PATH)))
+        self.assertTrue(tabled, 'DESIGN_LANGUAGE.md tables no colours')
+
+        for name in sorted(os.listdir(SITE_MAZES_DIR)):
+            picture = read_project_file(os.path.join(SITE_MAZES_DIR, name))
+            for color in sorted(set(re.findall(r'#[0-9a-f]{6}', picture))):
+                with self.subTest(picture=name, color=color):
+                    self.assertIn(color, tabled)
 
 
 class TestDocumentationWorkflow(unittest.TestCase):
@@ -13924,12 +15316,28 @@ class TestRepositoryTextShape(unittest.TestCase):
         # edited by the same runs - 3.0.0 touched six of them - and are
         # held to the narrower width CONTRIBUTING.md asks of the package
         past = []
-        for name in package_modules():
+        for name in package_modules() + site_build_scripts():
             past += self.past_the_width(name, PACKAGE_MAX_LINE_LENGTH)
 
         self.assertEqual(past, [],
                          'the package is written under %d characters to a '
                          'line' % (PACKAGE_MAX_LINE_LENGTH + 1))
+
+    def test_the_sites_build_scripts_are_read_for_their_shape_too(self):
+        # docs/_build holds Python the repository carries and the
+        # package does not, so package_modules() says nothing about it.
+        # A script added there and read by neither check is a file whose
+        # shape nothing watches, which is the state the package was in
+        # before the walk above existed
+        found = site_build_scripts()
+
+        self.assertIn('docs/_build/search_index.py', found,
+                      'the script the Pages workflow runs is not being '
+                      'read for its shape')
+        for name in found:
+            with self.subTest(script=name):
+                self.assertTrue(os.path.isfile(
+                    os.path.join(PROJECT_ROOT, *name.split('/'))))
 
     def test_the_width_is_read_for_every_module_the_package_carries(self):
         # a walk that found nothing would pass the check above in
@@ -13971,7 +15379,8 @@ class TestRepositoryTextShape(unittest.TestCase):
         # would report it. Both files are already in reach here, read
         # for their width by the two tests above
         tripled = []
-        for name in ['test_py_maze.py'] + package_modules():
+        for name in (['test_py_maze.py'] + package_modules()
+                     + site_build_scripts()):
             tripled += ['%s:%d' % (name, number) for number
                         in tripled_blank_lines(self.document(name))]
 
