@@ -142,6 +142,69 @@ into a `## Complete` section at the bottom of this file.
     hears about this once per raising rather than once per run
   - From: Documentation and Chores
 
+### UI/UX Override - the heading anchors and the search on the live site
+
+#### Resolve Issues
+
+- [ ] Anchor Landing 1
+  - **Issue**: every route to a heading anchor leaves the heading itself
+    hidden behind the fixed header, so the reader who asked for a section
+    lands on prose beginning mid-sentence with that heading nowhere on
+    screen. `.header` is `position: fixed` with
+    `height: var(--header-height)` (`docs/assets/css/site.css:48,123-130`,
+    56px), and neither `scroll-margin-top` nor `scroll-padding-top` appears
+    anywhere in the 912-line stylesheet, so the browser puts the target at
+    viewport top `0` and the bar covers it. Measured on the deployed site at
+    1280px with Playwright: the `h2` is 40px tall and the header's bottom
+    edge is at 56px, so the heading is covered whole and 16px of what
+    follows it with it, and `document.elementFromPoint` at the heading's own
+    top-left corner returns `HEADER.header` rather than the heading.
+    Confirmed on all three routes this turn added - a `.heading-link`
+    clicked in the page (`options.html#game-modes`), a contents-panel entry
+    (`options.html#drawing-styles`) and a search result
+    (`playing.html#quest-mode`) - and on a URL pasted into a fresh tab
+    (`options.html#difficulty-presets`), at 1280px, 1100px and 390px alike.
+    The ids and the fixed header are both older work; what this turn changed
+    is that following an anchor is now the ordinary way to read the site
+    rather than something only a reader who guessed the fragment ever did
+  - **Goal**: give the anchor targets a scroll offset the header's own
+    height drives rather than a repeated `56px` -
+    `scroll-margin-top: calc(var(--header-height) + var(--space-3))` on the
+    `h2[id], h3[id], h4[id]` inside `.page` - so the offset moves with
+    `--header-height` if that ever changes. Pin it in the suite beside the
+    other stylesheet checks: a test that reads `docs/assets/css/site.css`
+    and asserts that, `.header` being `position: fixed`, the heading targets
+    carry a `scroll-margin-top` resolving to at least the header's height,
+    which fails today and passes on the fix
+  - From: The Documentation Site
+
+#### Found Issues
+
+- [ ] The search field is offered before the index is known to be readable
+  - **Issue**: `docs/assets/js/site.js` sets `search.hidden = false` as soon
+    as it has the field, the results element and a resolvable `data-index`,
+    which is before anything is fetched - the index is only read on the
+    first focus or keystroke. Its own comment one line above says the field
+    "is revealed last, once there is something behind it to answer with",
+    and the 12-28-26 request asked that the form stay hidden if the index
+    404s "rather than offering a search that cannot answer", so the code
+    does not do what either of them says. Verified against the deployed site
+    with the index route fulfilled as a 404: the form is visible
+    (`form.search.hidden === false`), it accepts `quest`, and it answers
+    "The search index could not be read." with no results. The live index
+    serves 200 and the search itself is correct - three results at
+    `modes.html#quest-mode`, `options.html#quest-mode` and
+    `playing.html#quest-mode` - so this is the failure path only, and no
+    reader meets it while the build keeps writing the file
+  - **Goal**: move the reveal to where the index arrives. Leave
+    `search.hidden` alone at startup, set it to `false` in the `.then` that
+    assigns `index`, and read the index once on load rather than on first
+    focus, since a field nobody can see cannot be focused to trigger the
+    fetch. The `catch` then leaves the form hidden and the status message
+    for a reader who never sees it can go. Worth a suite check that the
+    script sets `hidden` only after the fetch resolves
+  - From: UI/UX Override - the heading anchors and the search on the live site
+
 ## Fixes and Hardening
 
 Bug fixes and robustness improvements to the existing game. Completing an
@@ -4168,8 +4231,9 @@ a new one is written.
   no page, and an anchor that names no heading, are both failures worth
   catching before a reader finds them
   - From: The Documentation Site
-- [x] Add anchor links to every heading on a page, so a reader can link to
-  the paragraph they mean rather than to the page it is on
+- [x] **Anchor Landing**: Add anchor links to every heading on a page, so a
+  reader can link to the paragraph they mean rather than to the page it is
+  on
   - From: The Documentation Site
 - [x] Add an in-page table of contents to the longer pages, built from their
   own level 2 headings, fixed beside the text on a wide screen and folded
