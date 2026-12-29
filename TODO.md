@@ -204,6 +204,78 @@ into a `## Complete` section at the bottom of this file.
     for a reader who never sees it can go. Worth a suite check that the
     script sets `hidden` only after the fetch resolves
   - From: UI/UX Override - the heading anchors and the search on the live site
+- [ ] The drawer stays open over a search result that lands on the page
+  being read
+  - **Issue**: the layout ships the search form inside
+    `<nav class="menu" id="menu">`, so every `.search-result` the script
+    builds (`docs/assets/js/site.js:392`) is a link inside the drawer. The
+    handler that closes the drawer on the way out of it matches
+    `.menu-link` alone (`docs/assets/js/site.js:126-131`), whose own
+    comment says a link followed from inside the drawer "leaves it open
+    behind the new page", so a search result is the one link in there that
+    does not close it. A result pointing at another page reloads and the
+    drawer goes with the page, which is why this is invisible most of the
+    time; a result pointing at the page being read is a same-document
+    fragment, nothing reloads, and `.menu.is-open` and the veil at
+    `inset: var(--header-height) 0 0 0` stay over the section the reader
+    was just sent to. The state is reachable from the index the site
+    publishes now: `quest` matches `options.html#quest-mode` for a reader
+    already on the options page, and `modes.html#quest-mode` and
+    `modes.html#saving-a-quest` for one on the modes page. Narrow screens
+    only - the drawer exists below 900px
+  - **Goal**: close the drawer for a search result as well, which is one
+    selector: `event.target.closest('.menu-link, .search-result')`. Check
+    it the way the 12-28-26 turn checked the rest of the script, by driving
+    the handler against the DOM stub rather than by reading the file, since
+    a text assertion would pass on a selector that matches nothing. The
+    same stub is wanted for the reveal item above, so the two are worth
+    doing in one pass
+  - From: UI/UX Override - the heading anchors and the search on the live site
+- [ ] `heading_anchor` drops the letters kramdown keeps, and says it does
+  not
+  - **Issue**: `docs/_build/search_index.py:72` keeps
+    `[^a-z0-9_\-\s]`, so every letter outside ASCII is dropped from an
+    anchor. kramdown's GFM parser keeps them: its `generate_gfm_header_id`
+    strips `NON_WORD_RE = /[^\p{Word}\- \t]/`, and `\p{Word}` is every
+    Unicode letter. Run against the gem's own rule, a heading
+    `## Café au lait` is `café-au-lait` on the built page and
+    `caf-au-lait` here, and `## Naïve carving` is `naïve-carving` against
+    `nave-carving`. Nothing is broken today - no page carries a non-ASCII
+    heading - but the moment one does, its index entry and every link to
+    it land on the page top with no anchor, and **the suite cannot report
+    it**: `TestEveryLinkOnTheSiteLands.anchors` is built from this same
+    function, so both sides of the check agree with each other and
+    disagree with the build. The docstring is what makes that easy to
+    trust - it says the reading "is GitHub's own reading of a heading too",
+    which for these headings it is not
+  - **Goal**: keep what `\p{Word}` keeps, which in Python is `\w`:
+    `re.sub(r'[^\w\s-]', '', heading.lower())`, `\w` on a `str` pattern
+    being Unicode-aware already. Say in the docstring which characters are
+    kept rather than claiming parity with GitHub, since Python's `\w` and
+    Ruby's `\p{Word}` part company on a bare combining mark. Then prove it
+    against the build rather than against itself: give one page a heading
+    carrying a letter outside ASCII and read the published `id` back, which
+    is the only check here that is not circular
+  - From: UI/UX Override - the heading anchors and the search on the live site
+- [ ] The line the contents threshold is justified by is no longer true
+  - **Issue**: the comment over `SITE_TOC_MIN_LINES` in `test_py_maze.py`
+    (lines 116-121) says "the ten pages over it carry four sections apiece
+    or more, and the longest page under it is 130 lines with no heading in
+    it at all". The first half holds. The second described
+    `docs/saving.md`, and the same turn that wrote the comment added
+    `docs/examples.md`, which is 190 lines with three level 2 headings - so
+    the longest page under the threshold is now 10 lines under it, not 70,
+    and it has sections to list. A reader checking whether 200 is still the
+    right number is told there is a 70-line gap where there is a 10-line
+    one
+  - **Goal**: decide the number first and write the comment to match,
+    rather than the other way round: either `examples.md` is long enough to
+    want a panel, in which case the threshold moves under 190 and the page
+    gains `toc: true`, or it is not, in which case say why a 190-line page
+    with three sections is still found by the menu's one entry. Either way
+    the sentence should name the page it is actually describing, so the
+    next page added does not quietly falsify it again
+  - From: UI/UX Override - the heading anchors and the search on the live site
 
 ## Fixes and Hardening
 
