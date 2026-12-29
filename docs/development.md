@@ -228,12 +228,12 @@ so neither script is published.
 
 `search_index.py` writes `docs/search-index.json`, which is what the search
 reads: one entry a page, carrying its title, its summary and its own level 2
-and 3 headings, which is 9,642 bytes against the 192,793 the pages are as
-Markdown. The Pages workflow runs it before Jekyll builds, so the index is written
-at build time and cannot fall behind the pages it indexes; `.gitignore` keeps
-it out of the repository for the same reason. It also holds the one reading of
-what anchor a heading answers to, and the suite reads every link on the site
-through that function rather than writing a second copy of it.
+and 3 headings, which is 9,642 bytes against the 192,796 the pages are as
+Markdown. The Pages workflow runs it before Jekyll builds, so the index is
+written at build time and cannot fall behind the pages it indexes;
+`.gitignore` keeps it out of the repository for the same reason. It also holds
+the one reading of what anchor a heading answers to, and the suite reads every
+link on the site through that function rather than writing a second copy of it.
 
 `maze_images.py` draws the two mazes on [the options page](options.md) that
 are shown as pictures rather than as characters. Those two are the `box` and

@@ -41,8 +41,8 @@ and `--style` have no short flags, both `s` letters being taken.
 `--stats` prints under the maze and leaves the picture alone. A quiet run
 reports the measurements, having been asked for them; a `--format json` run
 prints the document alone and carries the same numbers under its `stats` key.
-A braided run tallies how many dead ends were opened as well. [Reading a
-maze](analysis.md) explains each of them.
+A braided run tallies how many dead ends were opened as well.
+[Reading a maze](analysis.md) explains each of them.
 
 Both chase options round a decimal to the nearest whole number, resolve a
 number outside their range to the nearer end of it, and answer anything that

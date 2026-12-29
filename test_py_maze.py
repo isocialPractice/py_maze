@@ -123,7 +123,7 @@ SITE_TOC_MIN_LINES = 200
 # the most the generated search index may weigh. It is fetched on the
 # first key a reader presses, so its size is part of whether the search
 # answers at all, and indexing the prose under the headings rather than
-# the headings is what would break it: the pages are 192,793 bytes of
+# the headings is what would break it: the pages are 192,796 bytes of
 # Markdown between them, and their titles, summaries and headings 9,642
 SITE_SEARCH_INDEX_MAX_BYTES = 65536
 
@@ -13877,6 +13877,28 @@ class TestEveryLinkOnTheSiteLands(unittest.TestCase):
         self.assertEqual(missing, [],
                          'each of these names a page the site does not '
                          'build')
+
+    def test_every_link_between_pages_is_one_the_build_rewrites(self):
+        # the walk above reads a .md target as the .html the build wrote
+        # for it, which is what jekyll-relative-links does - but its
+        # LINK_REGEX reads the text in brackets with a pattern that
+        # matches no newline, so a link whose text wraps onto a second
+        # line is published with the .md it was written with. Those are
+        # the one broken link nothing else here reports: the target is a
+        # page the site builds, so the walk above passes, and the
+        # published href is a .md the site does not serve. Writing the
+        # whole of [text](page.md) on one line is what keeps it rewritten
+        wrapped = []
+        for name in self.pages():
+            for link in re.finditer(r'\[([^\]]+)\]\(([^)\s]+\.md[^)\s]*)\)',
+                                    self.body(name)):
+                if '\n' in link.group(1):
+                    wrapped.append('docs/%s links %s' % (name, link.group(2)))
+
+        self.assertEqual(wrapped, [],
+                         'the text of each of these wraps onto a second '
+                         'line, so the build publishes the .md it was '
+                         'written with rather than the .html it wrote')
 
     def test_no_page_gives_two_headings_the_same_anchor(self):
         # two headings reading the same way are one anchor each on the

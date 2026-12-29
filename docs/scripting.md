@@ -86,8 +86,8 @@ for a wall. `solution` is `null` unless `--solve` or `--animate` asked for
 one, and `collectibles` is empty unless `--collectibles` scattered any.
 `style` is the characters the run drew with, so a script that draws its own
 picture of the grid need not guess at them: `--style block` writes the full
-block under `wall` there. Every key is specified in [the save file
-format](save-format.md).
+block under `wall` there. Every key is specified in
+[the save file format](save-format.md).
 
 A JSON run is quiet whether or not `--quiet` is given, since a document
 with `Generating maze...` in front of it is not a document any more. The

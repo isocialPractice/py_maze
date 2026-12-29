@@ -54,7 +54,7 @@ rather than in a document on disk.
 - **The search reads an index the site publishes, not a service.** The Pages
   workflow runs `docs/_build/search_index.py` before Jekyll builds, writing
   `docs/search-index.json`: one entry a page, carrying its title, its summary
-  and its own level 2 and 3 headings. That is 9,642 bytes against the 192,793
+  and its own level 2 and 3 headings. That is 9,642 bytes against the 192,796
   the pages are as Markdown, which is what makes it a file to fetch on the
   first key a reader presses rather than a page's worth of prose to download
   before the first query. It is generated rather than committed because a
@@ -111,6 +111,19 @@ rather than in a document on disk.
 
 ### Fixed
 
+- **Two links on the published site answered 404.** `docs/_config.yml` says
+  links between pages are written as `.md` so they resolve on GitHub as well
+  as on the site, and that `jekyll-relative-links` rewrites them to `.html`
+  when the site is built. That plugin reads the text in brackets with a
+  pattern matching no newline, so the two links whose text wrapped onto a
+  second line were published with the `.md` they were written with:
+  `/py_maze/analysis.md` from the cheat sheet and `/py_maze/save-format.md`
+  from the scripting page, both 404 at the deployed site while all 41 other
+  `.md` links were rewritten. Both texts are on one line now, and
+  `TestEveryLinkOnTheSiteLands.test_every_link_between_pages_is_one_the_build_rewrites`
+  reads every page for the shape, which the walk beside it could not: that one
+  resolves a `.md` target against the source file, which exists, so the link
+  it reported as landing was the link the build left pointing nowhere
 - **The refused-row message names a remedy that works.** `save_lines` ended
   its refusal "Only the JSON document carries a maze with such a row", and a
   picture carries it too: the row draws as whitespace under the pair that
