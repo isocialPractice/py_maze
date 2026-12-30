@@ -30,7 +30,7 @@ written beside a working copy the roll has run in rather than into the
 repository: in a clone the entries they count are in this file's history
 rather than in a document on disk.
 
-> 43 earlier entries in `CHANGELOG-2026.md`, newest first.
+> 44 earlier entries in `CHANGELOG-2026.md`, newest first.
 
 > 1 earlier entry in `CHANGELOG-2025.md`, newest first.
 
@@ -54,7 +54,7 @@ rather than in a document on disk.
 - **The search reads an index the site publishes, not a service.** The Pages
   workflow runs `docs/_build/search_index.py` before Jekyll builds, writing
   `docs/search-index.json`: one entry a page, carrying its title, its summary
-  and its own level 2 and 3 headings. That is 9,642 bytes against the 192,796
+  and its own level 2 and 3 headings. That is 9,730 bytes against the 194,160
   the pages are as Markdown, which is what makes it a file to fetch on the
   first key a reader presses rather than a page's worth of prose to download
   before the first query. It is generated rather than committed because a
@@ -93,6 +93,17 @@ rather than in a document on disk.
   `docs/_config.yml` and held against the manifest's Documentation URL and the
   README's link to the site, which is the three places that address was
   written separately
+- **The build is asked whether it wrote the anchors the pages link.**
+  `docs/_build/check_anchors.py` reads every built page's heading ids against
+  what `heading_anchor` makes of that page's own headings, and the Pages
+  workflow runs it between the build and the upload, so a disagreement stops
+  the deploy rather than publishing pages whose own links land at the top of
+  themselves. It exists because the suite cannot ask that question: every
+  link, every contents entry and every search result is aimed at an anchor
+  that function computes, and the suite reads those links through the same
+  function, so both sides of that check agree with each other whatever it
+  says. kramdown is the one reader that can disagree, and the only place to
+  ask kramdown is after a build
 
 ### Changed
 
@@ -108,6 +119,17 @@ rather than in a document on disk.
   width and their blank lines, to the same numbers the package is held to.
   They are Python the repository carries, and the walk over `py_maze/` says
   nothing about them
+- **A page gets its own contents past 150 lines rather than 200**, which puts
+  one more page behind a panel: `docs/examples.md`, 190 lines of three whole
+  jobs a reader picks between rather than reads down. The number was chosen
+  for a gap that the same turn closed - the pages over 200 carried four
+  sections apiece and the longest page under it was 130 lines with no heading
+  in it at all, which stopped describing `docs/saving.md` the moment the
+  examples page was added. At 150 the gap is back, 130 under the line against
+  190 over it, and the comment stating it is read back by the suite: the count
+  of pages over the line, the fewest sections any of them carries, and the
+  page named as the longest under it, at the length and with the headings it
+  is said to have
 
 ### Fixed
 
@@ -138,6 +160,55 @@ rather than in a document on disk.
   picture form. The refusal itself is unchanged - measured over every grid
   up to four by three against five pairs, it refuses exactly the pictures
   `parse_save` would not read back
+- **A heading a reader is sent to is no longer hidden behind the header.**
+  `.header` is fixed at the top of the window, so a browser that scrolls a
+  heading to the top of the viewport puts it under the bar: measured on the
+  deployed site at 1280px, the `h2` is 40px tall against a bar whose bottom
+  edge is at 59px, so the heading went under it whole and 19px of the
+  paragraph with it, and `document.elementFromPoint` at the heading's own
+  corner answered the header. It was every route to an anchor - the `#`
+  beside a heading, a contents entry, a search result and a fragment pasted
+  into a fresh tab - at 1280px, 1100px and 390px alike. The targets now carry
+  `scroll-margin-top: calc(var(--header-height) + var(--space-3))`, written
+  off the header's own token so the two cannot drift, and the suite holds the
+  offset of every heading level the script anchors to the height of the bar
+  and the rule along its bottom edge
+- **The search field was offered before the index was known to be
+  readable.** It was revealed as soon as the script had the form, which is
+  before anything is fetched - the index was read on the first focus - so an
+  index that 404s left a visible field that took `quest` and answered "The
+  search index could not be read.". The script's own comment one line above
+  said the field "is revealed last, once there is something behind it to
+  answer with", and it does that now: the index is read when the page loads
+  and the reveal waits on it, so a form that cannot be answered stays hidden
+  and the messages that had nowhere to be read are gone with it. The live
+  index serves 200 and the search itself was never at fault
+- **The drawer stayed open over a search result on the page being read.**
+  The search form ships inside the drawer, so every result is a link in
+  there, and the handler that closes the drawer behind a link matched
+  `.menu-link` alone. A result pointing at another page reloaded and took the
+  drawer with it, which is why this was invisible most of the time; a result
+  pointing at the page already open is a same-document fragment, nothing
+  reloads, and the drawer and its veil stayed over the section the reader had
+  just been sent to - reachable from the published index, `quest` answering
+  `options.html#quest-mode` for a reader already on the options page. Narrow
+  screens only, the drawer existing below 900px. The handler closes behind a
+  result as well now, and the suite reads the selector against the class the
+  script gives a result rather than for its text, a selector naming a class
+  nothing wears being exactly what a reading of the file would pass
+- **`heading_anchor` dropped the letters kramdown keeps.** It kept
+  `[^a-z0-9_\-\s]`, so every letter outside ASCII was dropped, while
+  kramdown's GFM parser keeps any Unicode letter: a heading `Café au lait`
+  anchors as `café-au-lait` on the built page and was read here as
+  `caf-au-lait`. No page carries such a heading, so nothing was broken - but
+  the suite could not have reported it either, `TestEveryLinkOnTheSiteLands`
+  being built from this same function, so both sides of that check agreed
+  with each other and disagreed with the build. The pattern keeps what
+  kramdown keeps now, folding only a space or a tab into a hyphen and
+  dropping every other whitespace character as kramdown does, and the
+  docstring names the characters instead of claiming to be "GitHub's own
+  reading of a heading": Python's word class and Ruby's part company on a
+  bare combining mark, which is the one divergence left and is written down
 
 ## [1.0.0a31] - 2026-12-26
 
@@ -1740,84 +1811,3 @@ controls line's 1, so the ending gave up a maze row for it as well.
   of the foot that can wrap and says why `fit_to_terminal` is handed two
   lines rather than three. `KNOWN_BUGS.md` carries both faults as the console
   readings they were found on
-
-## [1.0.0a11] - 2026-10-29
-
-The guide's answer given the six seconds a sentence needs to be read, and the
-tally's break taken between two fields rather than inside one.
-
-Both are the play screen's foot again, and both are the same mistake read two
-ways: a line the game treats as a label when what is on it is a sentence. The
-guide's answer shared the `h` hint's 0.6 seconds, which is the time a lit
-cell needs and not the time 104 characters of prose needs. `wrap_on_spaces`
-treated the three spaces between two fields and the one space inside a field
-as the same space, which is true of the controls line and false of the tally.
-
-**The answer was gone before it could be read.** `show_quest_hint` wrote
-`GUIDE_LINE` over the controls line and held it on a `time.sleep` of
-`HINT_SECONDS`, so the keys were back under the player's eyes before the
-sentence had been got through. Lengthening that sleep was not the answer
-either: `play` draws nothing while it sleeps, so the clock on the status line
-would have stood still for the whole of it and every key pressed underneath
-would have waited to be played.
-
-**The break fell inside a field.** Read off a real Windows console at seed
-2024, `--mode quest --collectibles 9` on 44 columns broke the 47 character
-tally after `items` and left `0/3` alone on the row below, with the word it
-belongs to on the row above. 31 columns parted `collected` from `0/9`, and
-the plain tally did the same at 31 to 34 and parted `moves` from its count at
-17 and 18.
-
-### Added
-
-- `GUIDE_SECONDS`, the six seconds the guide's answer is given, exported
-  beside `HINT_SECONDS` as that one is. `h` keeps its 0.6: a lit cell is read
-  at a glance, and the two are no longer the same number because they were
-  never the same kind of thing
-- `MazeGame.age_guide_answer`, which holds the answer while it is being read
-  and takes it down afterwards. The game loop calls it on every turn it
-  takes, the turns nothing was pressed on included, so the answer comes down
-  on the clock rather than on the next keypress and a player who asks the
-  guide and then stands still is given it for as long as one who walks away
-  reading it
-
-### Fixed
-
-- **The padded break could fall inside a field, leaving its name on one row
-  and its value opening the next.** `wrap_on_spaces` cut on the last space
-  that still filled the row and could not tell a field separator from the
-  space inside a field, so the cut landed on whichever came last. The run of
-  two or more spaces is now the break that is taken wherever the row holds
-  one, which is what keeps a name and its value together. A run early enough
-  in the row to leave it well short of the last column is the exception:
-  breaking there needs a row the console's own break did not, so the single
-  space is kept and the field is parted after all - 17 and 18 columns are the
-  only widths at or above the 15 column floor where that still happens, and a
-  maze row is the worse thing to spend. The controls line separates its words
-  with single spaces and has no run to prefer, so nothing about the line it
-  is padded to has moved
-- **The guide's answer was pinned to the time a lit cell is given.** The cell
-  keeps that moment and keeps it on a sleep; the answer is left standing and
-  aged on the loop's own tick, so the clock counts and the player walks while
-  it is read. It never outlasts what it says either: finding the box it named
-  is the same errand still and rewords the line where it stands, and opening
-  the door it named finishes that errand and takes the line down with
-  whatever is left of its six seconds
-
-### Changed
-
-- The sweep over the widths a padded tally wraps on asks all four shapes
-  `mode_status` builds - 19 characters for the plain game, 31 for a quest
-  with no collectibles, 35 with a pickup and 47 with both - rather than the
-  two it named. It also asks that no row of a padded tally opens on a value
-  rather than on the name it belongs to, and pins the widths where one still
-  does to the set that cannot be had without a row, so a width joining them
-  is caught as well as one leaving
-- The comment over that sweep called the two shapes "the two the game
-  builds", counted the quest tally's four fields as three, and called it "the
-  widest the game has" when `--collectibles` takes any count and ten of them
-  draws 48. All three figures are corrected
-- `docs/modes.md` and `docs/playing.md` record that the cell and the words
-  come down at different times and why, and that an answer never outlasts
-  the errand it was about. `docs/playing.md` and `docs/library.md` record
-  that a run of spaces is taken over a single one where the row holds both

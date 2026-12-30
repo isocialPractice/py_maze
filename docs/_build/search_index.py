@@ -50,11 +50,23 @@ def heading_anchor(heading):
     """The anchor a heading answers to on the built site.
 
     kramdown's GFM parser writes it out of the heading's raw text: lower
-    case, every character but a letter, a digit, an underscore, a hyphen
-    or whitespace dropped, and each remaining whitespace character
-    replaced by a hyphen. That is GitHub's own reading of a heading too,
-    so an anchor reaches the same paragraph on the site and in the
-    repository.
+    case, every character it does not keep dropped, and each remaining
+    space or tab replaced by a hyphen. The characters it keeps are a
+    word character, a hyphen, a space and a tab, where a word character
+    is any Unicode letter or digit, an underscore or a combining mark,
+    that being what Ruby's Word property covers.
+
+    Python's own word class is the same set less the combining marks, so
+    the two part company on a heading carrying a bare mark and on
+    nothing else a page is likely to be written with. Every letter
+    outside ASCII is kept by both, which is what the pattern below is
+    written for: an earlier reading here kept ASCII alone, so
+    `Cafe au lait` written with its accent anchored as `caf-au-lait`
+    here against `cafe-au-lait` with the accent on the built page.
+    Because the suite reads every link on the site through this
+    function, both sides of that check agreed with each other and
+    disagreed with the build, which is why check_anchors.py beside this
+    script holds the reading to the ids kramdown actually published.
 
     This is the one place that reading is written down. The suite reads
     every link on the site against it, and the search results are built
@@ -69,9 +81,13 @@ def heading_anchor(heading):
         str: The anchor, without the # in front of it
     """
 
-    kept = re.sub(r'[^a-z0-9_\-\s]', '', heading.lower())
+    # the space and the tab are kept here only to be turned into hyphens
+    # below. Every other whitespace character is dropped rather than
+    # folded, which is what kramdown does with the non-breaking space a
+    # heading can be written with
+    kept = re.sub(r'[^\w \t-]', '', heading.lower())
 
-    return re.sub(r'\s', '-', kept)
+    return re.sub(r'[ \t]', '-', kept)
 
 
 def read_front_matter(markdown):
@@ -109,7 +125,7 @@ def read_front_matter(markdown):
     return values
 
 
-def page_headings(markdown):
+def page_headings(markdown, levels=INDEXED_LEVELS):
     """The headings of a page that a reader can be sent to.
 
     Everything inside a fenced block is skipped: the pages show save
@@ -118,10 +134,14 @@ def page_headings(markdown):
 
     Args:
         markdown: The whole of the page, as one string
+        levels: The heading levels to read, as a container of ints.
+            INDEXED_LEVELS, the ones the index sends a reader to, unless
+            another is named: check_anchors.py reads every level, the
+            build giving an id to all of them
 
     Returns:
-        list: One (text, anchor) pair for each heading at one of
-        INDEXED_LEVELS, in the order the page writes them
+        list: One (text, anchor) pair for each heading at one of those
+        levels, in the order the page writes them
     """
 
     found = []
@@ -138,7 +158,7 @@ def page_headings(markdown):
             continue
 
         heading = re.match(r'^(#{1,6})\s+(.+?)\s*$', line)
-        if heading and len(heading.group(1)) in INDEXED_LEVELS:
+        if heading and len(heading.group(1)) in levels:
             text = heading.group(2)
             found.append((re.sub(r'`', '', text), heading_anchor(text)))
 

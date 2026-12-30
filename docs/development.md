@@ -13,7 +13,7 @@ py_maze/
 ├── py_maze/                # The package itself
 │   └── algorithms/         # The ways a maze can be carved, one to a module
 ├── docs/                   # This site, one Markdown page to a file
-│   ├── _build/             # The scripts that write the site's generated files
+│   ├── _build/             # The scripts the site is generated and checked with
 │   ├── _layouts/           # The one layout every page is drawn in
 │   ├── assets/             # The stylesheet, the one script and the marks
 │   └── save-format.md      # The save file, for a tool that writes one
@@ -217,18 +217,26 @@ A page asks for its own contents by setting `toc: true` in its front matter,
 and the panel is built out of that page's own level 2 headings: beside the
 text past 1200px and folded above it under that width. Which pages ask is
 read against their length by the suite rather than decided by eye, so a page
-that grows past 200 lines and does not ask fails a test.
+that grows past 150 lines and does not ask fails a test.
+
+The search field ships hidden and is revealed once the index has been read,
+not before: until then there is nothing behind it to answer a query with, and
+an index that cannot be read leaves the form hidden rather than taking a
+query it has no answer for. A heading a reader is sent to is held clear of
+the fixed header by the stylesheet, whichever route sent them - the anchor
+beside the heading, an entry in the contents panel, a search result, or a
+fragment pasted into a fresh tab.
 
 ### The Two Generated Files
 
 Two things the site publishes are generated rather than written, and the
 scripts that write them are in `docs/_build/`. Jekyll leaves a folder opening
 with an underscore out of the build, and `docs/_config.yml` names it as well,
-so neither script is published.
+so nothing in there is published.
 
 `search_index.py` writes `docs/search-index.json`, which is what the search
 reads: one entry a page, carrying its title, its summary and its own level 2
-and 3 headings, which is 9,642 bytes against the 192,796 the pages are as
+and 3 headings, which is 9,730 bytes against the 194,160 the pages are as
 Markdown. The Pages workflow runs it before Jekyll builds, so the index is
 written at build time and cannot fall behind the pages it indexes;
 `.gitignore` keeps it out of the repository for the same reason. It also holds
@@ -253,6 +261,25 @@ python -m py_maze -d easy --seed 2024 -q --style box \
 
 The characters stay under each picture, folded, which is what a screen reader
 reaches and what a reader copies.
+
+### Holding the Anchors to the Build
+
+A third script in that folder generates nothing. `check_anchors.py` reads the
+built site against the anchors the pages are linked by, and the Pages
+workflow runs it between the build and the upload, so a disagreement stops
+the deploy instead of publishing it.
+
+It is there because the suite cannot ask that question. Every link between
+pages, and every result the search offers, is aimed at an anchor
+`search_index.heading_anchor` computes out of the heading's own text, and the
+suite reads those links through that same function - so both sides of the
+check agree with each other whatever the function says. kramdown is the one
+reader that can disagree with it, and the only place to ask kramdown is after
+a build. Run by hand against a site built into `_site`:
+
+```bash
+python3 docs/_build/check_anchors.py --site _site
+```
 
 ### What the Suite Reads Here
 

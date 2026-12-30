@@ -121,10 +121,13 @@
   });
 
   // following a link inside the drawer leaves it open behind the new page
-  // on browsers that restore the scroll position, so close it on the way
+  // on browsers that restore the scroll position, so close it on the way.
+  // A search result is a link in there too, and the one whose target can
+  // be the page already being read: nothing reloads then, so the drawer
+  // and its veil would stay over the section the reader was just sent to
   if (menu) {
     menu.addEventListener('click', function (event) {
-      if (event.target.closest('.menu-link')) {
+      if (event.target.closest('.menu-link, .search-result')) {
         showMenu(false);
       }
     });
@@ -294,15 +297,15 @@
 
   // the index is a file this site publishes, written by
   // docs/_build/search_index.py when the pages are built, so the search
-  // asks nothing of anybody else's server. It is fetched once, on the
-  // first thing the reader types, rather than on every page load
+  // asks nothing of anybody else's server. It is fetched once, when the
+  // page loads: the field is not shown until the index is in hand, so
+  // there is no first keystroke to wait for
   var search = document.querySelector('.search');
   var field = search && search.querySelector('.search-input');
   var results = search && search.querySelector('.search-results');
-  if (search && field && results) {
+  if (search && field && results && window.fetch) {
     var status = search.querySelector('.search-status');
     var index = null;
-    var asked = false;
 
     // the index sits at the site's root, and the base a project site is
     // served from is in the path the layout wrote rather than anywhere
@@ -311,11 +314,6 @@
     // result's link from
     var indexUrl = new URL(search.getAttribute('data-index'),
       window.location.href);
-
-    // the field is revealed last, once there is something behind it to
-    // answer with: with no script, or with a page missing a part of
-    // the form, it would take a query and say nothing back
-    search.hidden = false;
 
     var say = function (text) {
       if (status) {
@@ -365,11 +363,6 @@
         say('');
         return;
       }
-      if (!index) {
-        say(asked ? 'The search index could not be read.'
-          : 'Reading the index...');
-        return;
-      }
 
       var terms = query.split(/\s+/);
       var found = index.filter(function (entry) {
@@ -408,36 +401,30 @@
       });
     };
 
-    var read = function () {
-      if (asked || !window.fetch) {
-        if (!window.fetch) {
-          say('This browser cannot read the search index.');
+    // the field is revealed last, once there is something behind it to
+    // answer with. Everything before this point is the form being wired
+    // up, which a reader cannot see: the index has to be in hand before
+    // the field is offered, or a query gets a field that says nothing
+    // back. An index that cannot be read leaves the form hidden, which
+    // is that same answer given before the reader asks rather than
+    // after - and is why there is no message about it, the only place
+    // to write one being inside the form nobody can see
+    window.fetch(indexUrl.href)
+      .then(function (answer) {
+        if (!answer.ok) {
+          throw new Error(answer.status);
         }
-        return;
-      }
+        return answer.json();
+      })
+      .then(function (read) {
+        index = read;
+        search.hidden = false;
+      })
+      .catch(function () {
+        // the form stays hidden
+      });
 
-      asked = true;
-      window.fetch(indexUrl.href)
-        .then(function (answer) {
-          if (!answer.ok) {
-            throw new Error(answer.status);
-          }
-          return answer.json();
-        })
-        .then(function (read) {
-          index = read;
-          show();
-        })
-        .catch(function () {
-          say('The search index could not be read.');
-        });
-    };
-
-    field.addEventListener('focus', read);
-    field.addEventListener('input', function () {
-      read();
-      show();
-    });
+    field.addEventListener('input', show);
 
     search.addEventListener('submit', function (event) {
       // there is nowhere to submit to: the answer is already below the

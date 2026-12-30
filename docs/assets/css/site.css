@@ -410,6 +410,21 @@ a:hover {
   text-transform: none;
 }
 
+/* the header is fixed, so a heading a reader is sent to would otherwise
+ * be put at the very top of the viewport with the bar drawn over it:
+ * the heading covered whole and the first line under it with it. The
+ * offset is the header's own height and the working rhythm, which
+ * clears the 3px rule along its bottom edge as well, and it is written
+ * off --header-height rather than as the number so the two cannot
+ * drift. Every route to an anchor lands here - the # beside a heading,
+ * an entry in the contents panel, a search result, and a fragment
+ * pasted into a fresh tab */
+.page h2[id],
+.page h3[id],
+.page h4[id] {
+  scroll-margin-top: calc(var(--header-height) + var(--space-3));
+}
+
 .page p,
 .page ul,
 .page ol {

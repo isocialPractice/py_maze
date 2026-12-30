@@ -142,141 +142,6 @@ into a `## Complete` section at the bottom of this file.
     hears about this once per raising rather than once per run
   - From: Documentation and Chores
 
-### UI/UX Override - the heading anchors and the search on the live site
-
-#### Resolve Issues
-
-- [ ] Anchor Landing 1
-  - **Issue**: every route to a heading anchor leaves the heading itself
-    hidden behind the fixed header, so the reader who asked for a section
-    lands on prose beginning mid-sentence with that heading nowhere on
-    screen. `.header` is `position: fixed` with
-    `height: var(--header-height)` (`docs/assets/css/site.css:48,123-130`,
-    56px), and neither `scroll-margin-top` nor `scroll-padding-top` appears
-    anywhere in the 912-line stylesheet, so the browser puts the target at
-    viewport top `0` and the bar covers it. Measured on the deployed site at
-    1280px with Playwright: the `h2` is 40px tall and the header's bottom
-    edge is at 56px, so the heading is covered whole and 16px of what
-    follows it with it, and `document.elementFromPoint` at the heading's own
-    top-left corner returns `HEADER.header` rather than the heading.
-    Confirmed on all three routes this turn added - a `.heading-link`
-    clicked in the page (`options.html#game-modes`), a contents-panel entry
-    (`options.html#drawing-styles`) and a search result
-    (`playing.html#quest-mode`) - and on a URL pasted into a fresh tab
-    (`options.html#difficulty-presets`), at 1280px, 1100px and 390px alike.
-    The ids and the fixed header are both older work; what this turn changed
-    is that following an anchor is now the ordinary way to read the site
-    rather than something only a reader who guessed the fragment ever did
-  - **Goal**: give the anchor targets a scroll offset the header's own
-    height drives rather than a repeated `56px` -
-    `scroll-margin-top: calc(var(--header-height) + var(--space-3))` on the
-    `h2[id], h3[id], h4[id]` inside `.page` - so the offset moves with
-    `--header-height` if that ever changes. Pin it in the suite beside the
-    other stylesheet checks: a test that reads `docs/assets/css/site.css`
-    and asserts that, `.header` being `position: fixed`, the heading targets
-    carry a `scroll-margin-top` resolving to at least the header's height,
-    which fails today and passes on the fix
-  - From: The Documentation Site
-
-#### Found Issues
-
-- [ ] The search field is offered before the index is known to be readable
-  - **Issue**: `docs/assets/js/site.js` sets `search.hidden = false` as soon
-    as it has the field, the results element and a resolvable `data-index`,
-    which is before anything is fetched - the index is only read on the
-    first focus or keystroke. Its own comment one line above says the field
-    "is revealed last, once there is something behind it to answer with",
-    and the 12-28-26 request asked that the form stay hidden if the index
-    404s "rather than offering a search that cannot answer", so the code
-    does not do what either of them says. Verified against the deployed site
-    with the index route fulfilled as a 404: the form is visible
-    (`form.search.hidden === false`), it accepts `quest`, and it answers
-    "The search index could not be read." with no results. The live index
-    serves 200 and the search itself is correct - three results at
-    `modes.html#quest-mode`, `options.html#quest-mode` and
-    `playing.html#quest-mode` - so this is the failure path only, and no
-    reader meets it while the build keeps writing the file
-  - **Goal**: move the reveal to where the index arrives. Leave
-    `search.hidden` alone at startup, set it to `false` in the `.then` that
-    assigns `index`, and read the index once on load rather than on first
-    focus, since a field nobody can see cannot be focused to trigger the
-    fetch. The `catch` then leaves the form hidden and the status message
-    for a reader who never sees it can go. Worth a suite check that the
-    script sets `hidden` only after the fetch resolves
-  - From: UI/UX Override - the heading anchors and the search on the live site
-- [ ] The drawer stays open over a search result that lands on the page
-  being read
-  - **Issue**: the layout ships the search form inside
-    `<nav class="menu" id="menu">`, so every `.search-result` the script
-    builds (`docs/assets/js/site.js:392`) is a link inside the drawer. The
-    handler that closes the drawer on the way out of it matches
-    `.menu-link` alone (`docs/assets/js/site.js:126-131`), whose own
-    comment says a link followed from inside the drawer "leaves it open
-    behind the new page", so a search result is the one link in there that
-    does not close it. A result pointing at another page reloads and the
-    drawer goes with the page, which is why this is invisible most of the
-    time; a result pointing at the page being read is a same-document
-    fragment, nothing reloads, and `.menu.is-open` and the veil at
-    `inset: var(--header-height) 0 0 0` stay over the section the reader
-    was just sent to. The state is reachable from the index the site
-    publishes now: `quest` matches `options.html#quest-mode` for a reader
-    already on the options page, and `modes.html#quest-mode` and
-    `modes.html#saving-a-quest` for one on the modes page. Narrow screens
-    only - the drawer exists below 900px
-  - **Goal**: close the drawer for a search result as well, which is one
-    selector: `event.target.closest('.menu-link, .search-result')`. Check
-    it the way the 12-28-26 turn checked the rest of the script, by driving
-    the handler against the DOM stub rather than by reading the file, since
-    a text assertion would pass on a selector that matches nothing. The
-    same stub is wanted for the reveal item above, so the two are worth
-    doing in one pass
-  - From: UI/UX Override - the heading anchors and the search on the live site
-- [ ] `heading_anchor` drops the letters kramdown keeps, and says it does
-  not
-  - **Issue**: `docs/_build/search_index.py:72` keeps
-    `[^a-z0-9_\-\s]`, so every letter outside ASCII is dropped from an
-    anchor. kramdown's GFM parser keeps them: its `generate_gfm_header_id`
-    strips `NON_WORD_RE = /[^\p{Word}\- \t]/`, and `\p{Word}` is every
-    Unicode letter. Run against the gem's own rule, a heading
-    `## Café au lait` is `café-au-lait` on the built page and
-    `caf-au-lait` here, and `## Naïve carving` is `naïve-carving` against
-    `nave-carving`. Nothing is broken today - no page carries a non-ASCII
-    heading - but the moment one does, its index entry and every link to
-    it land on the page top with no anchor, and **the suite cannot report
-    it**: `TestEveryLinkOnTheSiteLands.anchors` is built from this same
-    function, so both sides of the check agree with each other and
-    disagree with the build. The docstring is what makes that easy to
-    trust - it says the reading "is GitHub's own reading of a heading too",
-    which for these headings it is not
-  - **Goal**: keep what `\p{Word}` keeps, which in Python is `\w`:
-    `re.sub(r'[^\w\s-]', '', heading.lower())`, `\w` on a `str` pattern
-    being Unicode-aware already. Say in the docstring which characters are
-    kept rather than claiming parity with GitHub, since Python's `\w` and
-    Ruby's `\p{Word}` part company on a bare combining mark. Then prove it
-    against the build rather than against itself: give one page a heading
-    carrying a letter outside ASCII and read the published `id` back, which
-    is the only check here that is not circular
-  - From: UI/UX Override - the heading anchors and the search on the live site
-- [ ] The line the contents threshold is justified by is no longer true
-  - **Issue**: the comment over `SITE_TOC_MIN_LINES` in `test_py_maze.py`
-    (lines 116-121) says "the ten pages over it carry four sections apiece
-    or more, and the longest page under it is 130 lines with no heading in
-    it at all". The first half holds. The second described
-    `docs/saving.md`, and the same turn that wrote the comment added
-    `docs/examples.md`, which is 190 lines with three level 2 headings - so
-    the longest page under the threshold is now 10 lines under it, not 70,
-    and it has sections to list. A reader checking whether 200 is still the
-    right number is told there is a 70-line gap where there is a 10-line
-    one
-  - **Goal**: decide the number first and write the comment to match,
-    rather than the other way round: either `examples.md` is long enough to
-    want a panel, in which case the threshold moves under 190 and the page
-    gains `toc: true`, or it is not, in which case say why a 190-line page
-    with three sections is still found by the menu's one entry. Either way
-    the sentence should name the page it is actually describing, so the
-    next page added does not quietly falsify it again
-  - From: UI/UX Override - the heading anchors and the search on the live site
-
 ## Fixes and Hardening
 
 Bug fixes and robustness improvements to the existing game. Completing an
@@ -4330,5 +4195,132 @@ a new one is written.
   characters, only where the characters are genuinely hard to read, and keep
   the text version beside each so a screen reader still reaches it
   - From: The Documentation Site
+- [x] Anchor Landing 1
+  - **Issue**: every route to a heading anchor leaves the heading itself
+    hidden behind the fixed header, so the reader who asked for a section
+    lands on prose beginning mid-sentence with that heading nowhere on
+    screen. `.header` is `position: fixed` with
+    `height: var(--header-height)` (`docs/assets/css/site.css:48,123-130`,
+    56px), and neither `scroll-margin-top` nor `scroll-padding-top` appears
+    anywhere in the 912-line stylesheet, so the browser puts the target at
+    viewport top `0` and the bar covers it. Measured on the deployed site at
+    1280px with Playwright: the `h2` is 40px tall and the header's bottom
+    edge is at 56px, so the heading is covered whole and 16px of what
+    follows it with it, and `document.elementFromPoint` at the heading's own
+    top-left corner returns `HEADER.header` rather than the heading.
+    Confirmed on all three routes this turn added - a `.heading-link`
+    clicked in the page (`options.html#game-modes`), a contents-panel entry
+    (`options.html#drawing-styles`) and a search result
+    (`playing.html#quest-mode`) - and on a URL pasted into a fresh tab
+    (`options.html#difficulty-presets`), at 1280px, 1100px and 390px alike.
+    The ids and the fixed header are both older work; what this turn changed
+    is that following an anchor is now the ordinary way to read the site
+    rather than something only a reader who guessed the fragment ever did
+  - **Goal**: give the anchor targets a scroll offset the header's own
+    height drives rather than a repeated `56px` -
+    `scroll-margin-top: calc(var(--header-height) + var(--space-3))` on the
+    `h2[id], h3[id], h4[id]` inside `.page` - so the offset moves with
+    `--header-height` if that ever changes. Pin it in the suite beside the
+    other stylesheet checks: a test that reads `docs/assets/css/site.css`
+    and asserts that, `.header` being `position: fixed`, the heading targets
+    carry a `scroll-margin-top` resolving to at least the header's height,
+    which fails today and passes on the fix
+  - From: The Documentation Site
+- [x] The search field is offered before the index is known to be readable
+  - **Issue**: `docs/assets/js/site.js` sets `search.hidden = false` as soon
+    as it has the field, the results element and a resolvable `data-index`,
+    which is before anything is fetched - the index is only read on the
+    first focus or keystroke. Its own comment one line above says the field
+    "is revealed last, once there is something behind it to answer with",
+    and the 12-28-26 request asked that the form stay hidden if the index
+    404s "rather than offering a search that cannot answer", so the code
+    does not do what either of them says. Verified against the deployed site
+    with the index route fulfilled as a 404: the form is visible
+    (`form.search.hidden === false`), it accepts `quest`, and it answers
+    "The search index could not be read." with no results. The live index
+    serves 200 and the search itself is correct - three results at
+    `modes.html#quest-mode`, `options.html#quest-mode` and
+    `playing.html#quest-mode` - so this is the failure path only, and no
+    reader meets it while the build keeps writing the file
+  - **Goal**: move the reveal to where the index arrives. Leave
+    `search.hidden` alone at startup, set it to `false` in the `.then` that
+    assigns `index`, and read the index once on load rather than on first
+    focus, since a field nobody can see cannot be focused to trigger the
+    fetch. The `catch` then leaves the form hidden and the status message
+    for a reader who never sees it can go. Worth a suite check that the
+    script sets `hidden` only after the fetch resolves
+  - From: UI/UX Override - the heading anchors and the search on the live site
+- [x] The drawer stays open over a search result that lands on the page
+  being read
+  - **Issue**: the layout ships the search form inside
+    `<nav class="menu" id="menu">`, so every `.search-result` the script
+    builds (`docs/assets/js/site.js:392`) is a link inside the drawer. The
+    handler that closes the drawer on the way out of it matches
+    `.menu-link` alone (`docs/assets/js/site.js:126-131`), whose own
+    comment says a link followed from inside the drawer "leaves it open
+    behind the new page", so a search result is the one link in there that
+    does not close it. A result pointing at another page reloads and the
+    drawer goes with the page, which is why this is invisible most of the
+    time; a result pointing at the page being read is a same-document
+    fragment, nothing reloads, and `.menu.is-open` and the veil at
+    `inset: var(--header-height) 0 0 0` stay over the section the reader
+    was just sent to. The state is reachable from the index the site
+    publishes now: `quest` matches `options.html#quest-mode` for a reader
+    already on the options page, and `modes.html#quest-mode` and
+    `modes.html#saving-a-quest` for one on the modes page. Narrow screens
+    only - the drawer exists below 900px
+  - **Goal**: close the drawer for a search result as well, which is one
+    selector: `event.target.closest('.menu-link, .search-result')`. Check
+    it the way the 12-28-26 turn checked the rest of the script, by driving
+    the handler against the DOM stub rather than by reading the file, since
+    a text assertion would pass on a selector that matches nothing. The
+    same stub is wanted for the reveal item above, so the two are worth
+    doing in one pass
+  - From: UI/UX Override - the heading anchors and the search on the live site
+- [x] `heading_anchor` drops the letters kramdown keeps, and says it does
+  not
+  - **Issue**: `docs/_build/search_index.py:72` keeps
+    `[^a-z0-9_\-\s]`, so every letter outside ASCII is dropped from an
+    anchor. kramdown's GFM parser keeps them: its `generate_gfm_header_id`
+    strips `NON_WORD_RE = /[^\p{Word}\- \t]/`, and `\p{Word}` is every
+    Unicode letter. Run against the gem's own rule, a heading
+    `## Café au lait` is `café-au-lait` on the built page and
+    `caf-au-lait` here, and `## Naïve carving` is `naïve-carving` against
+    `nave-carving`. Nothing is broken today - no page carries a non-ASCII
+    heading - but the moment one does, its index entry and every link to
+    it land on the page top with no anchor, and **the suite cannot report
+    it**: `TestEveryLinkOnTheSiteLands.anchors` is built from this same
+    function, so both sides of the check agree with each other and
+    disagree with the build. The docstring is what makes that easy to
+    trust - it says the reading "is GitHub's own reading of a heading too",
+    which for these headings it is not
+  - **Goal**: keep what `\p{Word}` keeps, which in Python is `\w`:
+    `re.sub(r'[^\w\s-]', '', heading.lower())`, `\w` on a `str` pattern
+    being Unicode-aware already. Say in the docstring which characters are
+    kept rather than claiming parity with GitHub, since Python's `\w` and
+    Ruby's `\p{Word}` part company on a bare combining mark. Then prove it
+    against the build rather than against itself: give one page a heading
+    carrying a letter outside ASCII and read the published `id` back, which
+    is the only check here that is not circular
+  - From: UI/UX Override - the heading anchors and the search on the live site
+- [x] The line the contents threshold is justified by is no longer true
+  - **Issue**: the comment over `SITE_TOC_MIN_LINES` in `test_py_maze.py`
+    (lines 116-121) says "the ten pages over it carry four sections apiece
+    or more, and the longest page under it is 130 lines with no heading in
+    it at all". The first half holds. The second described
+    `docs/saving.md`, and the same turn that wrote the comment added
+    `docs/examples.md`, which is 190 lines with three level 2 headings - so
+    the longest page under the threshold is now 10 lines under it, not 70,
+    and it has sections to list. A reader checking whether 200 is still the
+    right number is told there is a 70-line gap where there is a 10-line
+    one
+  - **Goal**: decide the number first and write the comment to match,
+    rather than the other way round: either `examples.md` is long enough to
+    want a panel, in which case the threshold moves under 190 and the page
+    gains `toc: true`, or it is not, in which case say why a 190-line page
+    with three sections is still found by the menu's one entry. Either way
+    the sentence should name the page it is actually describing, so the
+    next page added does not quietly falsify it again
+  - From: UI/UX Override - the heading anchors and the search on the live site
 
 </details>

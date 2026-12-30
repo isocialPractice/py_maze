@@ -148,6 +148,15 @@ summary, so a narrow screen is offered the contents rather than given twenty
 lines of them to scroll past. The stylesheet is what moves it and the script
 is what folds it, at the one width written into both.
 
+The header is fixed, so it stands over whatever the browser scrolls to the
+top of the viewport. A heading a reader is sent to is held clear of it
+instead, by the header's own height and the 12px rhythm, which is written off
+the header token rather than as the number so the two cannot drift. That
+holds for every route to a heading - the anchor beside it, an entry in a
+contents panel, a search result, and a fragment pasted into a fresh tab - and
+without it the heading a reader asked for is the one line the page does not
+show them.
+
 Three controls are drawn muted and out of the way until they are wanted: the
 anchor beside a heading, the copy control over a code block, and - by the
 same rule read the other way - both of them from the start on a touch

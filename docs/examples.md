@@ -4,6 +4,7 @@ summary: >-
   Three whole jobs, each runnable exactly as it is written: a maze piped
   through another tool, a maze drawn by a script and played by py_maze, and a
   maze read out of a document.
+toc: true
 ---
 
 The rest of the site takes one option at a time. This page takes three whole

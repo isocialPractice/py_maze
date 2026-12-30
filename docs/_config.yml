@@ -52,7 +52,8 @@ exclude:
   - Gemfile
   - Gemfile.lock
   - vendor
-  # the scripts that write the site's generated files, which the Pages
-  # workflow runs before this build. A folder opening with an underscore
-  # is already left out; naming it says so where a reader is looking
+  # the scripts the site is generated and checked with, which the Pages
+  # workflow runs either side of this build. A folder opening with an
+  # underscore is already left out; naming it says so where a reader is
+  # looking
   - _build

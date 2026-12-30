@@ -49,6 +49,17 @@ jobs:
           source: ./docs
           destination: ./_site
 
+      # the pages link each other by anchors computed from the heading's
+      # own text, and the suite reads those links through the same
+      # function that computes them, so both sides of that check agree
+      # with each other whatever it says. The build is the one reader
+      # that can disagree, and this is where it is asked: a heading
+      # kramdown gives an id this project reads differently stops the
+      # deploy rather than publishing a page whose own links land at the
+      # top of it
+      - name: Hold the published anchors to the ones the pages link
+        run: python3 docs/_build/check_anchors.py --site ./_site
+
       - name: Upload the site as the Pages artifact
         uses: actions/upload-pages-artifact@v3
 

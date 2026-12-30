@@ -115,16 +115,22 @@ README_MAX_CHARACTERS = 30000
 # the length past which a page is given its own contents, standing
 # beside the text on a wide screen and folded above it on a narrow one.
 # A page is long when the side menu's single entry for it has stopped
-# being enough to find a section by, and 200 lines is where that falls:
-# the ten pages over it carry four sections apiece or more, and the
-# longest page under it is 130 lines with no heading in it at all
-SITE_TOC_MIN_LINES = 200
+# being enough to find a section by. The number was 200 while
+# docs/examples.md did not exist, and that page is 190 lines of three
+# whole jobs a reader picks between rather than reads down, so the line
+# moved under it instead of the sentence being rewritten round it: at
+# 150, the 11 pages over it carry 3 sections apiece or more, and the
+# longest page under it is `docs/saving.md` at 130 lines with no
+# heading in it at all. Both halves of that sentence are read back by
+# the suite, the page it names included, so the next page added
+# falsifies it out loud rather than quietly
+SITE_TOC_MIN_LINES = 150
 
 # the most the generated search index may weigh. It is fetched on the
 # first key a reader presses, so its size is part of whether the search
 # answers at all, and indexing the prose under the headings rather than
-# the headings is what would break it: the pages are 192,796 bytes of
-# Markdown between them, and their titles, summaries and headings 9,642
+# the headings is what would break it: the pages are 194,160 bytes of
+# Markdown between them, and their titles, summaries and headings 9,730
 SITE_SEARCH_INDEX_MAX_BYTES = 65536
 
 # the Markdown documents in the repository root that are written by a
@@ -452,6 +458,13 @@ def site_build_module(name):
     spec = importlib.util.spec_from_file_location('site_build_%s' % name,
                                                   path)
     module = importlib.util.module_from_spec(spec)
+    # one of them imports another by name, which is what the workflow
+    # gives it for nothing: Python puts a script's own folder on the
+    # path when it runs one. Loaded from a path instead, the folder has
+    # to be put there, and it is left there rather than taken off again
+    # because these modules are cached above and kept for the run
+    if SITE_BUILD_DIR not in sys.path:
+        sys.path.insert(0, SITE_BUILD_DIR)
     spec.loader.exec_module(module)
     SITE_BUILD_MODULES[name] = module
 
@@ -14142,6 +14155,78 @@ class TestTheContentsPanelIsOnTheLongerPages(unittest.TestCase):
         self.assertTrue(declaring, 'no page of the site carries contents '
                                    'of its own')
 
+    def headings(self, name):
+        # Returns:
+        #     list: Every heading the page writes, at any level, which
+        #     is what "no heading in it at all" is read against
+
+        body = strip_fenced_blocks(
+            read_project_file(os.path.join(DOCS_DIR, name)))
+
+        return re.findall(r'^#{1,6}\s+(.+?)\s*$', body, re.MULTILINE)
+
+    def justification(self):
+        # the comment SITE_TOC_MIN_LINES is written under, as one line
+        #
+        # Returns:
+        #     str: Its lines joined with spaces, the # marks taken off
+
+        written = []
+        for line in reversed(read_project_file(SUITE_PATH).splitlines()):
+            if written:
+                if not line.startswith('#'):
+                    break
+                written.append(line.lstrip('#').strip())
+            elif line.startswith('SITE_TOC_MIN_LINES ='):
+                written.append('')
+
+        return ' '.join(reversed(written)).strip()
+
+    def test_the_number_is_justified_by_the_pages_either_side_of_it(self):
+        # the comment over the number says how many pages stand over the
+        # line, how many sections the least sectioned of them carries,
+        # and which page is the longest under it at what length. All of
+        # that was true of 200 when it was written, and the same turn
+        # added docs/examples.md and falsified the second half in
+        # silence: the longest page under the line became 190 lines
+        # carrying three sections rather than 130 carrying none. Read
+        # back here, so the next page added says so out loud
+        written = self.justification()
+
+        over = re.search(r'the (\d+) pages over it carry (\d+) sections '
+                         r'apiece or more', written)
+        self.assertIsNotNone(over,
+                             'the comment over SITE_TOC_MIN_LINES does not '
+                             'say what stands over the line')
+        under = re.search(r'the longest page under it is `docs/([\w.]+)` at '
+                          r'(\d+) lines with no heading in it at all',
+                          written)
+        self.assertIsNotNone(under,
+                             'the comment over SITE_TOC_MIN_LINES names no '
+                             'page as the longest under the line')
+
+        above = [name for name in self.pages()
+                 if self.length(name) > SITE_TOC_MIN_LINES]
+        self.assertEqual(len(above), int(over.group(1)),
+                         'the comment counts the pages over the line wrongly')
+        self.assertEqual(min(len(self.sections(name)) for name in above),
+                         int(over.group(2)),
+                         'the least sectioned page over the line is not the '
+                         'one the comment describes')
+
+        longest = max((name for name in self.pages()
+                       if self.length(name) <= SITE_TOC_MIN_LINES),
+                      key=self.length)
+        self.assertEqual(longest, under.group(1),
+                         'the comment names the wrong page as the longest '
+                         'under the line')
+        self.assertEqual(self.length(longest), int(under.group(2)),
+                         'docs/%s is not the length the comment says it is'
+                         % longest)
+        self.assertEqual(self.headings(longest), [],
+                         'docs/%s carries headings and the comment says it '
+                         'carries none' % longest)
+
     def test_the_layout_marks_the_pages_that_declare_one(self):
         # the front matter is read by the layout and the layout alone;
         # the script is handed a class rather than the page's own setting
@@ -14314,6 +14399,199 @@ class TestTheSearchIndexIsBuiltFromThePages(unittest.TestCase):
                         'index out of the repository')
 
 
+class TestTheAnchorAHeadingAnswersTo(unittest.TestCase):
+    # heading_anchor() is the one reading of where a heading is, and
+    # everything that aims at one goes through it: the links between
+    # pages, the entries in a contents panel, the search results, and
+    # the walk in TestEveryLinkOnTheSiteLands that reads the links
+    # against the headings. That last one is both sides of its own
+    # check, so what the function reads is held here against written-out
+    # answers rather than against the function
+
+    def anchor(self, heading):
+        return heading_anchor(heading)
+
+    def test_it_keeps_a_letter_outside_ascii(self):
+        # the pattern kept ASCII alone until 1.0.0a32, so every letter
+        # past it was dropped from the anchor while the build kept it:
+        # kramdown's rule drops what is not a word character, and a
+        # word character there is any Unicode letter. No page carries
+        # such a heading, so nothing was broken - but the moment one
+        # did, its entry in the index and every link to it would have
+        # landed on the page top, and the suite could not have said so
+        self.assertEqual(self.anchor('Café au lait'), 'café-au-lait')
+        self.assertEqual(self.anchor('Naïve carving'), 'naïve-carving')
+        self.assertEqual(self.anchor('Grüße'), 'grüße')
+        self.assertEqual(self.anchor('Ελλάδα'), 'ελλάδα')
+
+    def test_it_drops_what_is_not_a_word_character(self):
+        # the punctuation the pages do write in a heading, which is
+        # what the anchors on the published site are already built from
+        self.assertEqual(self.anchor('Option 1: Install with pip (recommended)'),
+                         'option-1-install-with-pip-recommended')
+        self.assertEqual(self.anchor('`cells` and `open`'), 'cells-and-open')
+        self.assertEqual(self.anchor('Keys, in play'), 'keys-in-play')
+        self.assertEqual(self.anchor('1. Get it'), '1-get-it')
+
+    def test_it_keeps_the_hyphen_and_the_underscore(self):
+        # both are word characters to kramdown - the underscore outright
+        # and the hyphen by being named beside them - so a heading
+        # naming an option or an attribute anchors as it is written
+        self.assertEqual(self.anchor('The Ragged-Line Rule'),
+                         'the-ragged-line-rule')
+        self.assertEqual(self.anchor('`dead_ends`'), 'dead_ends')
+
+    def test_only_a_space_and_a_tab_become_a_hyphen(self):
+        # kramdown folds those two and drops every other whitespace
+        # character, the non-breaking space included, so a heading
+        # written with one anchors without it rather than with a hyphen
+        # standing where it was
+        self.assertEqual(self.anchor('two\twords'), 'two-words')
+        self.assertEqual(self.anchor('two\xa0words'), 'twowords')
+
+    def test_its_docstring_says_what_is_kept_rather_than_claiming_parity(self):
+        # the docstring said the reading "is GitHub's own reading of a
+        # heading too", which is what made the ASCII-only pattern easy
+        # to trust. Python's word class and Ruby's part company on a
+        # bare combining mark, so the parity it claimed is not there to
+        # claim and the characters are named instead
+        written = site_build_module('search_index').heading_anchor.__doc__
+
+        self.assertIn('combining mark', written,
+                      'the docstring does not say where this reading and '
+                      'the build part company')
+        self.assertNotIn("GitHub's own reading", written,
+                         'the docstring still claims a parity it does not '
+                         'have')
+
+
+class TestTheBuiltAnchorsAreHeldToThePages(unittest.TestCase):
+    # the one reader that can disagree with heading_anchor() is the
+    # build, kramdown being what writes the ids a browser resolves. It
+    # is not reachable from here - there is no Ruby in this suite and
+    # the pages are built on a runner - so the question is asked where
+    # the build happens: docs/_build/check_anchors.py reads the built
+    # site against the anchors the pages are linked by, and the Pages
+    # workflow runs it between the build and the upload
+
+    def script(self):
+        return site_build_module('check_anchors')
+
+    def built(self, anchors):
+        # a page as the build would have written it, carrying one
+        # heading for each id
+        #
+        # Args:
+        #     anchors: The ids to give them
+        #
+        # Returns:
+        #     str: The page, as one string
+
+        return '<html><body>%s</body></html>' % ''.join(
+            '<h2 id="%s">a heading</h2>' % anchor for anchor in anchors)
+
+    def test_the_script_the_workflow_runs_is_there(self):
+        self.assertTrue(
+            os.path.isfile(os.path.join(SITE_BUILD_DIR, 'check_anchors.py')),
+            'docs/_build/check_anchors.py is missing, and the Pages '
+            'workflow runs it')
+
+    def test_the_workflow_asks_it_after_the_build_and_before_the_upload(self):
+        # before the build there is nothing to read, and after the
+        # upload the artifact is already away
+        workflow = read_project_file(PAGES_WORKFLOW_PATH)
+
+        self.assertIn('docs/_build/check_anchors.py', workflow,
+                      'the Pages workflow never reads the built anchors')
+        self.assertLess(workflow.index('actions/jekyll-build-pages'),
+                        workflow.index('docs/_build/check_anchors.py'),
+                        'the anchors are read before the build that writes '
+                        'them')
+        self.assertLess(workflow.index('docs/_build/check_anchors.py'),
+                        workflow.index('actions/upload-pages-artifact'),
+                        'the anchors are read after the artifact has gone '
+                        'up, so a disagreement stops nothing')
+
+    def test_it_reads_the_id_the_build_gives_every_heading_level(self):
+        # the index sends a reader to a level 2 or 3 heading, so
+        # page_headings() reads those two by default. A link or a
+        # contents entry can be aimed at any level the build gives an
+        # id, which is all of them
+        wanted = self.script().wanted_anchors(
+            '## Two\n\n### Three\n\n#### Four\n\n##### Five\n')
+
+        self.assertEqual(wanted, {'two', 'three', 'four', 'five'})
+
+    def test_it_reads_no_heading_inside_a_fence(self):
+        # the pages show save files whose first line is a comment, and
+        # a comment opens with the character a heading does
+        wanted = self.script().wanted_anchors(
+            '## Real\n\n```\n## Not a heading\n```\n')
+
+        self.assertEqual(wanted, {'real'})
+
+    def test_it_reads_the_ids_the_built_page_carries(self):
+        published = self.script().published_anchors(
+            '<h1 class="page-title">No id</h1>'
+            '<h2 id="one">One</h2><h3 id="two">Two</h3>')
+
+        self.assertEqual(published, {'one', 'two'})
+
+    def test_it_says_nothing_where_the_two_agree(self):
+        page = '## Quest Mode\n\n### Saving a Quest\n'
+
+        self.assertEqual(
+            self.script().page_complaints(
+                'modes.md', page,
+                self.built(['quest-mode', 'saving-a-quest'])),
+            [])
+
+    def test_it_names_an_anchor_the_build_did_not_publish(self):
+        # the failure this exists for: a heading the pages link and the
+        # build gave another id, which lands a reader at the page top
+        complaints = self.script().page_complaints(
+            'modes.md', '## Café au lait\n',
+            self.built(['caf-au-lait']))
+
+        self.assertEqual(len(complaints), 2)
+        self.assertIn('the pages link #café-au-lait', complaints[0])
+        self.assertIn('the build published #caf-au-lait', complaints[1])
+
+    def test_it_names_a_page_the_build_wrote_nothing_for(self):
+        folder = tempfile.mkdtemp()
+        try:
+            self.assertEqual(
+                self.script().site_complaints(DOCS_DIR, folder),
+                ['%s: the build wrote no %s.html' % (name, name[:-len('.md')])
+                 for name in sorted(published_pages())])
+        finally:
+            shutil.rmtree(folder)
+
+    def test_it_agrees_with_the_pages_this_repository_carries(self):
+        # the plumbing, end to end, against a site standing in for the
+        # build: every page of it carries exactly the ids the pages are
+        # linked by, which is what the workflow is asking the real
+        # build for
+        folder = tempfile.mkdtemp()
+        try:
+            for name in sorted(published_pages()):
+                page = read_project_file(os.path.join(DOCS_DIR, name))
+                with open(os.path.join(folder,
+                                       '%s.html' % name[:-len('.md')]),
+                          'w', encoding='utf-8', newline='\n') as handle:
+                    handle.write(self.built(
+                        sorted(self.script().wanted_anchors(page))))
+
+            self.assertEqual(
+                self.script().site_complaints(DOCS_DIR, folder), [])
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    self.script().main(['--docs', DOCS_DIR,
+                                        '--site', folder]), 0)
+        finally:
+            shutil.rmtree(folder)
+
+
 class TestTheSiteScript(unittest.TestCase):
     # docs/assets/js/site.js is the one script the site runs, and its
     # own first comment is the promise it is held to: nothing in it is
@@ -14326,6 +14604,63 @@ class TestTheSiteScript(unittest.TestCase):
 
     def stylesheet(self):
         return read_project_file(SITE_CSS_PATH)
+
+    def rule(self, selector):
+        # the declarations of one rule of the stylesheet, as text. The
+        # selector is matched as its own entry in the rule's list
+        # rather than as a substring, so a rule written for three
+        # heading levels at once is reached by any one of them and a
+        # rule for .header is not answered for by .header-end
+        #
+        # Args:
+        #     selector: The selector, exactly as it is written
+        #
+        # Returns:
+        #     str: What is between that rule's braces. The first such
+        #     rule in the file, so a top-level one answers ahead of a
+        #     copy inside an at-rule block
+
+        stylesheet = re.sub(r'/\*.*?\*/', '', self.stylesheet(),
+                            flags=re.DOTALL)
+        for selectors, declarations in re.findall(r'([^{}]*)\{([^{}]*)\}',
+                                                  stylesheet):
+            if selector in [one.strip() for one in selectors.split(',')]:
+                return declarations
+
+        self.fail('the stylesheet has no %s rule' % selector)
+
+    def pixels(self, length):
+        # a CSS length written with the stylesheet's own tokens, as a
+        # number of pixels. The lengths read here are sums of pixel
+        # lengths, which is all this resolves: anything else is
+        # reported rather than guessed at, so a token that stops being
+        # a length fails here instead of being read as zero
+        #
+        # Args:
+        #     length: The length, as the stylesheet writes it
+        #
+        # Returns:
+        #     float: What it comes to in pixels
+
+        stylesheet = self.stylesheet()
+        while 'var(' in length:
+            found = re.search(r'var\((--[\w-]+)\)', length)
+            value = re.search(r'^\s*%s:\s*([^;]+);'
+                              % re.escape(found.group(1)), stylesheet,
+                              re.MULTILINE)
+            self.assertIsNotNone(value, 'the stylesheet sets no %s'
+                                 % found.group(1))
+            length = length.replace(found.group(0), value.group(1).strip())
+
+        total = 0
+        inside = re.sub(r'^calc\((.*)\)$', r'\1', length.strip())
+        for term in inside.split('+'):
+            found = re.fullmatch(r'(\d+(?:\.\d+)?)px', term.strip())
+            self.assertIsNotNone(found, '%s is not a sum of pixel lengths'
+                                 % length)
+            total += float(found.group(1))
+
+        return total
 
     def test_the_script_is_where_the_layout_loads_it_from(self):
         self.assertTrue(os.path.isfile(SITE_SCRIPT_PATH),
@@ -14444,6 +14779,90 @@ class TestTheSiteScript(unittest.TestCase):
         self.assertIn('class="search" role="search" hidden',
                       read_project_file(SITE_LAYOUT_PATH))
         self.assertIn('search.hidden = false', self.script())
+
+    def test_the_field_is_revealed_only_once_the_index_is_in_hand(self):
+        # the reveal sat at the top of the search block, which is
+        # before anything is fetched: the form was offered, took a
+        # query and answered "The search index could not be read." with
+        # the index route 404ing. It waits on the fetch now, so an
+        # index that cannot be read leaves the form hidden - the same
+        # answer, given before the reader asks rather than after
+        script = self.script()
+
+        self.assertEqual(script.count('search.hidden = false'), 1,
+                         'the field is revealed in more than one place')
+        revealed = script.index('search.hidden = false')
+
+        self.assertLess(script.index('window.fetch(indexUrl.href)'),
+                        revealed,
+                        'the field is revealed before the index is asked '
+                        'for')
+        self.assertLess(script.index('index = read;'), revealed,
+                        'the field is revealed before the index is in '
+                        'hand')
+        self.assertLess(revealed, script.index('.catch('),
+                        'the field is revealed where the fetch failed')
+        self.assertNotIn("addEventListener('focus'", script,
+                         'the index is still read on the first focus of a '
+                         'field that is hidden until it has been read')
+
+    def test_the_drawer_closes_behind_a_search_result_as_well(self):
+        # a search result is a link inside the drawer too, and the only
+        # one whose target can be the page already being read: nothing
+        # reloads then, so the drawer and its veil stayed over the
+        # section the reader had just been sent to. The selector is
+        # held to the class the script gives a result rather than read
+        # for its text, a selector naming a class nothing wears being
+        # exactly what a reading of the file would pass
+        script = self.script()
+
+        closes = re.search(r"event\.target\.closest\('([^']*)'\)", script)
+        self.assertIsNotNone(closes,
+                             'the script closes the drawer behind no link')
+        behind = {name.strip() for name in closes.group(1).split(',')}
+
+        built = re.search(
+            r"link\.className = '([\w-]+)';\n\s*link\.href = new URL\(",
+            script)
+        self.assertIsNotNone(built,
+                             'the script builds no link for a result')
+
+        self.assertIn('.%s' % built.group(1), behind,
+                      'a result is a link in the drawer and the drawer '
+                      'stays open behind it')
+        self.assertIn('.menu-link', behind,
+                      'the drawer stays open behind its own links')
+
+    def test_a_heading_a_reader_is_sent_to_clears_the_fixed_header(self):
+        # the header is fixed, so a heading the browser scrolls to the
+        # top of the viewport is put under it: at 1280px the h2 is 40px
+        # tall against a bar whose bottom edge is at 59px, so the
+        # heading went under it whole and 19px of the paragraph with
+        # it. The offset is on the targets rather than on any one route
+        # to them, there being four - the anchor the script appends, an
+        # entry in the contents panel, a search result, and a fragment
+        # pasted into a fresh tab
+        self.assertIn('position: fixed', self.rule('.header'),
+                      'the header no longer stands over the page, and '
+                      'the offset below is for a bar that has gone')
+
+        bar = (self.pixels('var(--header-height)')
+               + self.pixels('var(--accent-bar)'))
+        for level in sorted(int(found) for found
+                            in re.findall(r"h(\d)\[id\]", self.script())):
+            with self.subTest(level=level):
+                offset = re.search(
+                    r'scroll-margin-top:\s*([^;]+);',
+                    self.rule('.page h%d[id]' % level))
+                self.assertIsNotNone(
+                    offset,
+                    'a level %d heading is anchored and carries no scroll '
+                    'offset, so following the anchor lands under the '
+                    'header' % level)
+                self.assertGreaterEqual(
+                    self.pixels(offset.group(1)), bar,
+                    'the offset for a level %d heading is shorter than the '
+                    'header that covers it' % level)
 
     def test_the_search_reads_the_index_this_site_publishes(self):
         # the promise is no dependency and no call to anybody else's

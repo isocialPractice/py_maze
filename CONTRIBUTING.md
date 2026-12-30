@@ -135,9 +135,9 @@ repository: every module under `py_maze/` is held under 80 characters, which
 is the rule above, and `test_py_maze.py` itself to 85, which is a wider
 number for a file whose test names are sentences. The two are separate
 constants in the suite because they are separate numbers. The scripts under
-`docs/_build/`, which write the documentation site's generated files, are
-read to the package's number: they are Python the repository carries and the
-walk over `py_maze/` says nothing about them.
+`docs/_build/`, which generate and check the documentation site's published
+files, are read to the package's number: they are Python the repository
+carries and the walk over `py_maze/` says nothing about them.
 
 Either one is a backstop rather than another rule about width: a line
 continuation that arrives as whitespace leaves valid Python which still
